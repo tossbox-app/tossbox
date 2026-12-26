@@ -26,7 +26,7 @@ test-race:
 	$(ENV) CGO_ENABLED=1 go test -race -count=1 ./...
 
 test-ui:
-	QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s ui/tests -t ui -v
+	cd ui && QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -v
 
 interop:
 	bash scripts/interop.sh

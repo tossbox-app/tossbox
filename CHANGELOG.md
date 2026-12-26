@@ -1,0 +1,35 @@
+🇧🇷 Português · [🇺🇸 English](CHANGELOG.en.md)
+
+# Mudanças
+
+## 0.1.0-alpha (em desenvolvimento)
+
+Primeira versão: app para Linux que envia e recebe na rede local, compatível com o LocalSend.
+
+### Núcleo (`tossboxd`, Go, binário estático)
+- Protocolo LocalSend v2: descoberta por multicast (`224.0.0.167:53317`), resposta por `register` e por
+  multicast, varredura HTTP do /24 quando o multicast não acha ninguém.
+- HTTPS com certificado autoassinado próprio (RSA-2048) usado também como certificado de cliente (mTLS); a
+  impressão digital SHA-256 anunciada é conferida nas duas pontas.
+- Envio e recebimento de arquivos e pastas, com progresso, cancelamento pelos dois lados, PIN opcional (com
+  limite de tentativas), checagem de SHA-256 quando informado e reenvio de um arquivo que falhou.
+- Mensagens de texto e links (aparecem como mensagem no LocalSend e no Tossbox).
+- Quem pode enviar: todos na rede, só favoritos ou ninguém; aceitar sozinho dos favoritos; "sempre aceitar
+  deste aparelho".
+- Histórico, ajustes em `~/.config/tossbox/tossbox.toml` e API local para a interface (soquete unix com
+  token, eventos em tempo real).
+- Rotas plugáveis: a rota pelo servidor (alpha 0.2) entra sem mudar a interface.
+
+### Interface (Python 3 + PyQt5)
+- Janela no estilo do macOS: barra limpa, vista "radar" com os aparelhos em volta de "Este computador",
+  arrastar e soltar sobre um aparelho, cartões de progresso.
+- Pedido de envio com lista de arquivos e tamanhos, mensagens, PIN, histórico com "Mostrar na pasta".
+- Ajustes aplicados na hora: nome, pasta, quem pode enviar, favoritos, PIN, tema claro/escuro, ícone,
+  idioma (português ou inglês), abrir ao entrar na sessão, compatibilidade com o LocalSend e a seção
+  "Servidor" (em breve, 0.2).
+- Ícone na bandeja que acompanha o tema claro ou escuro.
+
+### Qualidade
+- Testes do protocolo, ponta a ponta com duas instâncias, interoperabilidade com o LocalSend CLI oficial e
+  testes da interface sem tela.
+- Pacote `.tar.gz` com instalador para `~/.local` (sem root) e `.deb`.

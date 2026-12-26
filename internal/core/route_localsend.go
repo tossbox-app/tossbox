@@ -38,8 +38,12 @@ func (r *localRoute) Start() error {
 			IncludeLoopback: r.c.opts.IncludeLoopback,
 			ScanPort:        cfg.Network.MulticastPort,
 		},
-		ID:       r.c.id,
-		Alias:    func() string { return r.c.cfg.Get().Device.Name },
+		ID:    r.c.id,
+		Alias: func() string { return r.c.cfg.Get().Device.Name },
+		Device: func() (string, string) {
+			d := r.c.cfg.Get().Device
+			return d.Type, d.Model
+		},
 		Settings: func() localsend.ServerSettings { return localsend.ServerSettings{PIN: r.c.cfg.Get().Receive.PIN} },
 		Handler:  &lsHandler{c: r.c, route: r},
 	}

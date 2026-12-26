@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Tossbox
+GenericName=Envio de arquivos
+GenericName[en]=File sharing
+Comment=Envie arquivos para aparelhos por perto, compatível com o LocalSend
+Comment[en]=Send files to nearby devices, LocalSend compatible
+Exec=tossbox
+Icon=tossbox
+Terminal=false
+Categories=Network;FileTransfer;Utility;
+Keywords=enviar;arquivos;compartilhar;localsend;send;share;files;transfer;
+StartupNotify=true
+StartupWMClass=tossbox

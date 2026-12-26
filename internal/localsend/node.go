@@ -23,9 +23,11 @@ type Options struct {
 
 // Node is one LocalSend participant: server, client and discovery.
 type Node struct {
-	Opts     Options
-	ID       *identity.Identity
-	Alias    func() string
+	Opts  Options
+	ID    *identity.Identity
+	Alias func() string
+	// Device returns deviceType and deviceModel (optional).
+	Device   func() (string, string)
 	Settings func() ServerSettings
 	Handler  Handler
 
@@ -48,11 +50,15 @@ func (n *Node) Self() DeviceInfo {
 	if n.Server != nil && n.Server.ln != nil {
 		port = n.Server.Port()
 	}
+	typ, model := "desktop", "Linux"
+	if n.Device != nil {
+		typ, model = n.Device()
+	}
 	return DeviceInfo{
 		Alias:       n.Alias(),
 		Version:     ProtocolVersion,
-		DeviceModel: "Linux",
-		DeviceType:  "desktop",
+		DeviceModel: model,
+		DeviceType:  typ,
 		Fingerprint: n.ID.Fingerprint,
 		Port:        port,
 		Protocol:    proto,

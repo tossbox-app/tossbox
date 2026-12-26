@@ -1,0 +1,252 @@
+"""Testes da interface sem tela (QT_QPA_PLATFORM=offscreen)."""
+
+import os
+import tempfile
+import unittest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PyQt5.QtCore import QMimeData, QPoint, QPointF, Qt, QUrl  # noqa: E402
+from PyQt5.QtGui import QDropEvent  # noqa: E402
+from PyQt5.QtWidgets import QApplication  # noqa: E402
+
+from tossbox import autostart, i18n, theme  # noqa: E402
+from tossbox.model import AppState  # noqa: E402
+
+app = QApplication.instance() or QApplication([])
+theme.init_fonts()
+
+
+class FakeClient:
+    def __init__(self):
+        self.calls = []
+        self.cfg = {
+            "device": {"name": "Notebook da Maria", "type": "desktop", "model": "Linux"},
+            "receive": {"folder": "~/Downloads/Tossbox", "who_can_send": "everyone", "auto_accept": False, "pin": ""},
+            "network": {"localsend": True, "port": 53317, "multicast_port": 53317, "multicast_group": "224.0.0.167", "https": True},
+            "server": {"enabled": False, "address": ""},
+            "interface": {"icon_theme": "auto", "autostart": False, "language": "pt-BR", "appearance": "auto"},
+        }
+
+    def config(self):
+        return self.cfg
+
+    def update_config(self, partial):
+        self.calls.append(("config", partial))
+        for k, v in partial.items():
+            self.cfg[k].update(v)
+        return self.cfg
+
+    def set_favorite(self, fp, fav, auto):
+        self.calls.append(("fav", fp, fav, auto))
+
+    def history(self):
+        return [{"id": "1", "time": "2026-12-25T10:00:00-03:00", "direction": "in", "peer": {"alias": "Ana", "fingerprint": "F"},
+                 "files": [{"name": "foto.jpg", "path": "/nao/existe/foto.jpg", "size": 10}], "state": "done"}]
+
+    def clear_history(self):
+        self.calls.append(("clear",))
+
+
+DEVICES = [
+    {"fingerprint": "A" * 64, "alias": "Celular do João", "device_type": "mobile", "device_model": "Android", "favorite": True},
+    {"fingerprint": "B" * 64, "alias": "Computador do escritório", "device_type": "desktop", "device_model": "Windows"},
+    {"fingerprint": "C" * 64, "alias": "Servidor de casa", "device_type": "server", "device_model": "Linux"},
+]
+
+
+class ThemedTest(unittest.TestCase):
+    def for_each_theme(self, fn):
+        for dark in (False, True):
+            theme.set_current(theme.Palette(dark))
+            fn(dark)
+        theme.set_current(theme.Palette(False))
+
+
+class TestRadar(ThemedTest):
+    def test_paint_and_hit(self):
+        from tossbox.widgets.radar import RadarView
+
+        def run(dark):
+            r = RadarView()
+            r.resize(760, 480)
+            r.set_own("Notebook da Maria", None)
+            r.set_devices(DEVICES)
+            img = r.grab().toImage()
+            self.assertFalse(img.isNull())
+            bg = img.pixelColor(5, 5)
+            self.assertEqual(bg.name(), theme.current().window.name(), "fundo não opaco/pintado")
+            # cada aparelho pode ser clicado no centro do avatar
+            hits = []
+            r.deviceClicked.connect(lambda fp, pos: hits.append(fp))
+            for fp, rect in r._hit.items():
+                self.assertEqual(r.device_at(rect.center().toPoint()), fp)
+            self.assertEqual(len(r._hit), 3)
+        self.for_each_theme(run)
+
+    def test_empty_and_offline(self):
+        from tossbox.widgets.radar import RadarView
+        r = RadarView()
+        r.resize(600, 400)
+        r.set_devices([])
+        r.grab()
+        r.set_offline("Rede local desligada")
+        self.assertFalse(r._timer.isActive())
+        r.grab()
+
+    def test_drop_on_device(self):
+        from tossbox.widgets.radar import RadarView
+        r = RadarView()
+        r.resize(760, 480)
+        r.set_devices(DEVICES)
+        r.grab()
+        got = []
+        r.filesDropped.connect(lambda fp, paths: got.append((fp, paths)))
+        fp, rect = next(iter(r._hit.items()))
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile("/tmp/arquivo.txt")])
+        ev = QDropEvent(QPointF(rect.center()), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)
+        r.dropEvent(ev)
+        self.assertEqual(got, [(fp, ["/tmp/arquivo.txt"])])
+
+
+class TestCommon(ThemedTest):
+    def test_widgets_paint(self):
+        from tossbox.widgets.common import Button, Card, IconButton, Label, ProgressBar, Segmented, Switch
+
+        def run(dark):
+            for w in (Button("Aceitar", "primary"), Button("Recusar"), Button("x", "plain"), IconButton("settings"),
+                      IconButton("refresh"), Switch(), Segmented([("a", "Um"), ("b", "Dois")]), ProgressBar(), Card(),
+                      Label("texto")):
+                from PyQt5.QtCore import QSize
+                w.resize(w.sizeHint().expandedTo(w.minimumSize()).expandedTo(QSize(60, 24)))
+                self.assertFalse(w.grab().isNull())
+        self.for_each_theme(run)
+
+    def test_segmented_click(self):
+        from PyQt5.QtTest import QTest
+        from tossbox.widgets.common import Segmented
+        s = Segmented([("everyone", "Todos"), ("paired", "Favoritos"), ("nobody", "Ninguém")])
+        s.resize(s.sizeHint())
+        got = []
+        s.changed.connect(got.append)
+        QTest.mouseClick(s, Qt.LeftButton, pos=QPoint(s.width() - 10, 10))
+        self.assertEqual(got, ["nobody"])
+
+    def test_switch(self):
+        from tossbox.widgets.common import Switch
+        s = Switch()
+        s.setChecked(True)
+        self.assertEqual(s.knob, 1.0)
+        s.click()
+        self.assertFalse(s.isChecked())
+
+
+class TestDialogs(ThemedTest):
+    def test_request_dialog(self):
+        from tossbox.dialogs.simple import RequestDialog
+        req = {"id": "r1", "peer": {"alias": "Celular do João", "fingerprint": "A", "device_type": "mobile", "verified": True},
+               "files": [{"id": "1", "name": "foto.jpg", "size": 1000}, {"id": "2", "name": "nota.txt", "size": 10}],
+               "total": 1010}
+        d = RequestDialog(req, "~/Downloads/Tossbox")
+        got = []
+        d.decided.connect(lambda rid, ok, always: got.append((rid, ok, always)))
+        d.always.setChecked(True)
+        d._answer(True)
+        self.assertEqual(got, [("r1", True, True)])
+        # fechar a janela depois de responder não manda outra resposta
+        d.reject()
+        self.assertEqual(len(got), 1)
+        d2 = RequestDialog(req, "~")
+        d2.decided.connect(lambda rid, ok, always: got.append((rid, ok, always)))
+        d2.reject()  # fechar sem responder = recusar
+        self.assertEqual(got[-1], ("r1", False, False))
+        d3 = RequestDialog(req, "~")
+        d3.decided.connect(lambda rid, ok, always: got.append((rid, ok, always)))
+        d3.closed_elsewhere()
+        self.assertEqual(len(got), 2)
+
+    def test_message_and_text_dialogs(self):
+        from tossbox.dialogs.simple import MessageDialog, PinDialog, SendTextDialog
+        m = MessageDialog({"alias": "Ana"}, "https://example.com/album")
+        m.grab()
+        t = SendTextDialog({"alias": "Ana", "fingerprint": "A"})
+        self.assertFalse(t.send.isEnabled() and not t.value().strip())
+        t.edit.setPlainText("olá")
+        self.assertTrue(t.send.isEnabled())
+        self.assertEqual(t.value(), "olá")
+        p = PinDialog({"alias": "Ana"}, wrong=True)
+        p.edit.setText(" 1234 ")
+        self.assertEqual(p.value(), "1234")
+
+    def test_settings_dialog_saves(self):
+        from tossbox.dialogs.settings import SettingsDialog
+        client = FakeClient()
+        state = AppState()
+        state.config = client.cfg
+        state.status = {"fingerprint": "ABCDEF0123456789"}
+        state.favorites = {"F" * 64: {"alias": "Celular do João", "favorite": True, "auto_accept": True}}
+
+        def run(dark):
+            client.calls.clear()
+            d = SettingsDialog(client, state)
+            d.grab()
+            d.who.changed.emit("paired")
+            self.assertIn(("config", {"receive": {"who_can_send": "paired"}}), client.calls)
+            self.assertTrue(d.who_row.hint.isVisibleTo(d))
+            d.name.setText("Mesa da Maria")
+            d._save_name()
+            self.assertIn(("config", {"device": {"name": "Mesa da Maria"}}), client.calls)
+            d.auto.click()
+            self.assertIn(("config", {"receive": {"auto_accept": True}}), client.calls)
+            d._remove_fav("F" * 64)
+            self.assertIn(("fav", "F" * 64, False, False), client.calls)
+            client.cfg["device"]["name"] = "Notebook da Maria"
+            client.cfg["receive"]["auto_accept"] = False
+        self.for_each_theme(run)
+
+    def test_history_dialog(self):
+        from tossbox.dialogs.history import HistoryDialog
+        d = HistoryDialog(FakeClient())
+        d.grab()
+
+
+class TestTransfers(ThemedTest):
+    def test_strip(self):
+        from tossbox.widgets.transfers import TransferStrip
+        s = TransferStrip()
+        s.set_transfers([{"id": "1", "direction": "in", "state": "done", "peer": {"alias": "Ana"}, "total": 10,
+                          "bytes": 10, "files": 1, "files_done": 1, "received": [{"path": "/tmp/x"}]},
+                         {"id": "2", "direction": "out", "state": "running", "peer": {"alias": "João"}, "total": 10, "bytes": 3}])
+        s.resize(700, 200)
+        s.grab()
+        self.assertTrue(s.rows[0].folder_btn.isVisibleTo(s.rows[0]))
+        self.assertFalse(s.rows[1].folder_btn.isVisibleTo(s.rows[1]))
+        s.set_transfers([])
+        self.assertFalse(s.isVisibleTo(None) and s.rows[0].isVisible())
+
+
+class TestAutostart(unittest.TestCase):
+    def test_toggle(self):
+        with tempfile.TemporaryDirectory() as d:
+            old = os.environ.get("XDG_CONFIG_HOME")
+            os.environ["XDG_CONFIG_HOME"] = d
+            try:
+                autostart.set_enabled(True)
+                self.assertTrue(autostart.is_enabled())
+                with open(autostart.path()) as f:
+                    text = f.read()
+                self.assertIn("--hidden", text)
+                self.assertIn("Name=Tossbox", text)
+                autostart.set_enabled(False)
+                self.assertFalse(autostart.is_enabled())
+            finally:
+                if old is None:
+                    os.environ.pop("XDG_CONFIG_HOME")
+                else:
+                    os.environ["XDG_CONFIG_HOME"] = old
+
+
+if __name__ == "__main__":
+    i18n.set_language("pt-BR")
+    unittest.main()

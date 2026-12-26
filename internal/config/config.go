@@ -31,6 +31,10 @@ type Config struct {
 
 type Device struct {
 	Name string `json:"name"`
+	// Type and Model are what other devices show (LocalSend deviceType and
+	// deviceModel). Advanced: not in the settings window.
+	Type  string `json:"type"`
+	Model string `json:"model"`
 }
 
 type Receive struct {
@@ -72,7 +76,7 @@ func Default() Config {
 		name = h
 	}
 	return Config{
-		Device:    Device{Name: name},
+		Device:    Device{Name: name, Type: "desktop", Model: "Linux"},
 		Receive:   Receive{Folder: "~/Downloads/Tossbox", WhoCanSend: WhoEveryone, AutoAccept: false},
 		Network:   Network{LocalSend: true, Port: DefaultPort, MulticastPort: DefaultPort, MulticastGroup: DefaultMulticastGroup, HTTPS: true},
 		Server:    Server{Enabled: false, Address: ""},
@@ -88,6 +92,15 @@ func (c *Config) Validate() error {
 	}
 	if len([]rune(c.Device.Name)) > 64 {
 		return fmt.Errorf("o nome do aparelho pode ter no máximo 64 caracteres")
+	}
+	switch c.Device.Type {
+	case "mobile", "desktop", "web", "headless", "server":
+	default:
+		c.Device.Type = "desktop"
+	}
+	c.Device.Model = strings.TrimSpace(c.Device.Model)
+	if len(c.Device.Model) > 40 {
+		c.Device.Model = c.Device.Model[:40]
 	}
 	switch c.Receive.WhoCanSend {
 	case WhoEveryone, WhoPaired, WhoNobody:
@@ -188,6 +201,8 @@ func Parse(src string) (Config, error) {
 		dst        any
 	}{
 		{"device", "name", &c.Device.Name},
+		{"device", "type", &c.Device.Type},
+		{"device", "model", &c.Device.Model},
 		{"receive", "folder", &c.Receive.Folder},
 		{"receive", "who_can_send", &c.Receive.WhoCanSend},
 		{"receive", "auto_accept", &c.Receive.AutoAccept},
@@ -224,7 +239,14 @@ func Format(c Config) string {
 	s.WriteString("# Tossbox: ajustes do aplicativo. Pode editar à mão com o app fechado.\n")
 	s.WriteString("# Tossbox settings. You can edit this by hand while the app is closed.\n\n")
 	s.WriteString("[device]\n")
-	s.WriteString("name = " + quote(c.Device.Name) + "\n\n")
+	s.WriteString("name = " + quote(c.Device.Name) + "\n")
+	if c.Device.Type != "desktop" {
+		s.WriteString("type = " + quote(c.Device.Type) + "   # mobile | desktop | web | headless | server\n")
+	}
+	if c.Device.Model != "Linux" {
+		s.WriteString("model = " + quote(c.Device.Model) + "\n")
+	}
+	s.WriteString("\n")
 	s.WriteString("[receive]\n")
 	s.WriteString("folder = " + quote(c.Receive.Folder) + "\n")
 	s.WriteString("who_can_send = " + quote(c.Receive.WhoCanSend) + "   # \"everyone\" | \"paired\" (favoritos) | \"nobody\"\n")

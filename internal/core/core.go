@@ -215,7 +215,7 @@ func (c *Core) UpdateConfig(n config.Config) error {
 			c.emit("config", n)
 			return err
 		}
-	} else if old.Device.Name != n.Device.Name {
+	} else if old.Device != n.Device {
 		c.Refresh() // announce the new name
 	}
 	c.emit("config", n)
