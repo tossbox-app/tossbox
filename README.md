@@ -1,0 +1,113 @@
+<p align="center">
+  <img src="brand/icons/azul/tossbox-azul-256.png" width="128" alt="Ícone do Tossbox">
+</p>
+
+<h1 align="center">Tossbox</h1>
+
+<p align="center">
+  <b>Envie arquivos para qualquer aparelho. Perto ou longe.</b><br>
+  Aberto, leve, multiplataforma e compatível com o LocalSend.
+</p>
+
+<p align="center">
+  🇧🇷 Português · <a href="README.en.md">🇺🇸 English</a>
+</p>
+
+<p align="center">
+  <img alt="Estado: em desenvolvimento" src="https://img.shields.io/badge/estado-em%20desenvolvimento-orange">
+  <img alt="Próxima versão: alpha 0.1" src="https://img.shields.io/badge/pr%C3%B3xima-alpha%200.1-blue">
+  <img alt="Licença Apache 2.0" src="https://img.shields.io/badge/licen%C3%A7a-Apache%202.0-green">
+</p>
+
+---
+
+> **Projeto novo, em construção.** Ainda não há versão para baixar. A **alpha 0.1** sai em breve: acompanhe
+> em [Releases](https://github.com/tossbox-app/tossbox/releases) ou marque o repositório com ⭐ / *Watch*.
+
+## O que é
+
+O Tossbox é um aplicativo para **enviar arquivos, fotos, textos e links entre os seus aparelhos**: computador,
+celular e tablet, de qualquer sistema. Você escolhe o aparelho, solta o arquivo e pronto.
+
+Ele junta o melhor de dois mundos:
+
+- **Na mesma rede (Wi-Fi ou cabo):** envia direto, de aparelho para aparelho, sem internet e sem servidor.
+  Usa o protocolo aberto do [LocalSend](https://github.com/localsend/localsend), então conversa também com
+  os apps do LocalSend que você já tem no celular ou no computador.
+- **Longe de casa:** se o aparelho não estiver na mesma rede e você tiver configurado um **servidor próprio**
+  (auto-hospedado), o Tossbox segue por ele sozinho, sem você precisar escolher nada. O arquivo continua
+  indo direto entre os aparelhos e criptografado; o servidor só os apresenta.
+
+Sem conta, sem nuvem de terceiros, sem anúncios e sem rastreamento.
+
+## Como funciona
+
+```mermaid
+flowchart LR
+    A["📤 Seu aparelho"] -->|"1. procura na rede local"| B{"Achou?"}
+    B -->|sim| C["📥 Envio direto<br/>(protocolo LocalSend)"]
+    B -->|não| D{"Servidor<br/>configurado?"}
+    D -->|não| E["Avisa que o aparelho<br/>não está por perto"]
+    D -->|sim| F["🛰️ Seu servidor Tossbox<br/>apresenta os aparelhos"]
+    F --> G["📥 Envio direto pela internet<br/>(WebRTC, criptografado)"]
+    G -.->|"se as redes bloquearem"| H["🔁 Repasse pelo servidor<br/>(ainda criptografado)"]
+```
+
+1. **Primeiro, a rede local.** O Tossbox anuncia e procura aparelhos na rede. Achou, envia direto.
+2. **Depois, o seu servidor.** Se o aparelho pareado não estiver por perto, o app pede ao servidor para
+   apresentar os dois e abre uma ligação direta entre eles pela internet.
+3. **Por último, o repasse.** Se as redes dos dois lados bloquearem a ligação direta, o próprio servidor
+   repassa os dados, sem conseguir lê-los.
+
+Os detalhes estão em [Como funciona](docs/COMO-FUNCIONA.md).
+
+## As partes do projeto
+
+| Parte | O que faz |
+|---|---|
+| **App Tossbox** (cliente) | Envia e recebe. Linux primeiro; depois Windows e macOS. |
+| **Servidor Tossbox** | Opcional e auto-hospedado: apresenta os aparelhos fora da rede local, faz o repasse de reserva e entrega o app web. Roda em um servidor pequeno (512 MB de RAM e 1 vCPU bastam) com um único contêiner. |
+| **App web** | Servido pelo seu servidor: funciona no navegador de qualquer celular ou computador e pode ser instalado na tela inicial, sem loja de apps. |
+
+## Destaques
+
+- **Compatível com o LocalSend** na rede local
+- **Troca automática de caminho:** rede local → servidor próprio → repasse
+- **Pareamento uma vez só**, por código ou QR; depois os aparelhos se reconhecem em casa ou fora
+- **Criptografia de ponta a ponta** e verificação da identidade de cada aparelho
+- **Tudo configurável:** nome do aparelho, pasta de recebimento, quem pode enviar para você, aceitar
+  automaticamente dos seus aparelhos, servidor ligado ou desligado
+- **Leve:** roda em segundo plano gastando quase nada
+- **Ícones para cada tema:** azul, laranja, verde, roxo, rosa, grafite, claro e monocromático
+  (veja [brand/](brand/README.md))
+
+## Planos
+
+| Versão | Conteúdo |
+|---|---|
+| **alpha 0.1** | App para Linux: enviar e receber na rede local, compatível com o LocalSend, com bandeja e ajustes |
+| alpha 0.2 | Servidor auto-hospedado, pareamento e troca automática para fora da rede |
+| alpha 0.3 | App web instalável (celulares e computadores sem o app) |
+| beta | Windows e macOS, pacotes (.deb, Flatpak, AppImage) e imagem Docker do servidor |
+| 1.0 | Estável, com auditoria de segurança do protocolo |
+
+## Perguntas rápidas
+
+**Preciso de servidor?** Não. Em casa ou no escritório, na mesma rede, funciona sem nada. O servidor é só para
+enviar quando os aparelhos estão em redes diferentes.
+
+**Meus arquivos passam pelo servidor?** Na maioria das vezes, não: ele só apresenta os aparelhos. Quando as
+redes impedem a ligação direta, os dados passam por ele **criptografados**, sem que ele consiga lê-los.
+
+**Por que não usar só o LocalSend?** O LocalSend é ótimo e o Tossbox fala o mesmo protocolo. O Tossbox
+acrescenta o caminho por um servidor seu, para quando os aparelhos não estão na mesma rede.
+
+## Participe
+
+Ideias, dúvidas e relatos de problemas são bem-vindos em [Issues](https://github.com/tossbox-app/tossbox/issues).
+Para contribuir com código, veja [CONTRIBUTING.md](CONTRIBUTING.md). Problemas de segurança: [SECURITY.md](SECURITY.md).
+
+## Licença
+
+[Apache 2.0](LICENSE). LocalSend é um projeto independente; o Tossbox não tem ligação com os seus autores e
+apenas implementa o protocolo aberto que eles publicaram.

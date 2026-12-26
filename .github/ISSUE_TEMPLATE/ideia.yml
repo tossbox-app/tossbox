@@ -1,0 +1,13 @@
+name: "💡 Ideia · Feature request"
+description: "Sugira algo novo · Suggest something new"
+labels: ["ideia"]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: "Qual problema isso resolve? · What problem does it solve?"
+    validations: { required: true }
+  - type: textarea
+    id: proposta
+    attributes:
+      label: "Como você imagina? · How do you picture it?"

@@ -1,0 +1,13 @@
+# compilação
+/dist/
+/build/
+/target/
+*.exe
+# editores e sistema
+.vscode/
+.idea/
+.DS_Store
+__pycache__/
+# configurações locais (nunca publique endereços, chaves ou senhas do seu servidor)
+*.local.toml
+.env

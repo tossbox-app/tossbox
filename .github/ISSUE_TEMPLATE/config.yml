@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "🔒 Segurança · Security"
+    url: https://github.com/tossbox-app/tossbox/security/advisories/new
+    about: "Relate falhas de segurança em particular · Report security issues privately"

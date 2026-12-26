@@ -1,0 +1,27 @@
+name: "🐞 Problema · Bug"
+description: "Algo não funciona como deveria · Something doesn't work as expected"
+labels: ["bug"]
+body:
+  - type: textarea
+    id: oque
+    attributes:
+      label: "O que aconteceu? · What happened?"
+    validations: { required: true }
+  - type: textarea
+    id: passos
+    attributes:
+      label: "Como reproduzir · Steps to reproduce"
+      placeholder: "1. …\n2. …"
+  - type: input
+    id: sistema
+    attributes:
+      label: "Sistema e versão · System and version"
+      placeholder: "Ubuntu 24.04, Tossbox 0.1, LocalSend 1.x no Android…"
+  - type: dropdown
+    id: caminho
+    attributes:
+      label: "Caminho · Route"
+      options: ["Rede local · Local network", "Servidor · Server", "Não sei · Not sure"]
+  - type: markdown
+    attributes:
+      value: "⚠️ Não inclua endereços do seu servidor, chaves ou dados pessoais. · Don't include your server address, keys or personal data."
