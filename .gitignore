@@ -11,3 +11,4 @@ __pycache__/
 # configurações locais (nunca publique endereços, chaves ou senhas do seu servidor)
 *.local.toml
 .env
+.ferramentas/
