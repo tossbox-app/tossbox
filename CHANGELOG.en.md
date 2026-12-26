@@ -9,6 +9,16 @@
   LocalSend everything works as before (compatible extension, see
   [PROTOCOLO-LOCALSEND.md](docs/PROTOCOLO-LOCALSEND.md)).
 - Receive events always arrive in order (before, "finished" could overtake the last file).
+- `tossbox --send FILE...` (files and folders) opens a "Send to…" window with live devices; if Tossbox is
+  already open, the window opens there. Meant for file managers' "Share" menus.
+- The window asks for the PIN and shows notifications for transfers started by other programs through the
+  API too (before, only for its own). New: `POST /v1/transfers/{id}/pin` retries a send stopped for a PIN.
+- Turn receiving on and off without stopping the core: `tossbox --receiving on|off|status`, `GET`/`PUT
+  /v1/receiving` and a "Receive files" tray item. Turning it on restores the previous choice.
+- System-wide install: `sudo ./install.sh --prefix /opt/tossbox` (commands in `/usr/local/bin`).
+- "About Tossbox" window (version, license, project page), in the tray menu and in Settings.
+- The window class (WM_CLASS) and app id are now `tossbox` (it used to show `__main__.py`).
+- ARM 64-bit package: `make package-arm64` (and `make release-assets` builds everything).
 
 ## 0.1.0-alpha — December 25, 2026
 

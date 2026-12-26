@@ -9,7 +9,7 @@ import (
 )
 
 // Version of the Tossbox core.
-const Version = "0.1.0-alpha"
+const Version = "0.2.0-alpha"
 
 // Device is a nearby device.
 type Device struct {
@@ -28,6 +28,10 @@ type Device struct {
 	LastSeen   time.Time `json:"last_seen"`
 	Favorite   bool      `json:"favorite"`
 	AutoAccept bool      `json:"auto_accept"`
+	// Paired: paired through the Tossbox server. Remote: reachable through
+	// the server right now (used when it is not on the local network).
+	Paired bool `json:"paired,omitempty"`
+	Remote bool `json:"remote,omitempty"`
 }
 
 // DevicePrefs is what we remember about a device across runs.
@@ -93,8 +97,11 @@ type Transfer struct {
 	Error     string     `json:"error,omitempty"`
 	Text      bool       `json:"text"`
 	Received  []FileInfo `json:"received,omitempty"`
-	Started   time.Time  `json:"started"`
-	Updated   time.Time  `json:"updated"`
+	// Path is how it travels: "lan", or through the server "direct"
+	// (WebRTC peer to peer) or "relay" (TURN).
+	Path    string    `json:"path,omitempty"`
+	Started time.Time `json:"started"`
+	Updated time.Time `json:"updated"`
 }
 
 // Finished reports a final state.
@@ -139,6 +146,7 @@ type Progress struct {
 	FilesDone int
 	Files     int
 	Delivered bool
+	Path      string
 }
 
 // Route is a way to reach devices. Alpha 0.1 has one, the local network

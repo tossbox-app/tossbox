@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,6 +30,8 @@ type Options struct {
 	// RetryDelay and ResumeAttempts tune retries of dropped uploads (tests).
 	RetryDelay     time.Duration
 	ResumeAttempts int
+	// ForceRelay makes server-route connections use only the TURN relay.
+	ForceRelay bool
 }
 
 // DefaultDataDir is $XDG_DATA_HOME/tossbox (or ~/.local/share/tossbox).
@@ -74,10 +77,12 @@ type Core struct {
 	order     []string
 	requests  map[string]*pending
 	outgoing  map[string]*outgoing
+	pinRetry  map[string]pinRetry
 	history   []HistoryEntry
 	subs      map[chan Event]struct{}
 	routes    []Route
 	local     *localRoute
+	server    *serverRoute
 	routeErr  string
 	stop      chan struct{}
 }
@@ -111,12 +116,18 @@ func New(opts Options) (*Core, error) {
 		transfers: map[string]*Transfer{},
 		requests:  map[string]*pending{},
 		outgoing:  map[string]*outgoing{},
+		pinRetry:  map[string]pinRetry{},
 		subs:      map[chan Event]struct{}{},
 		stop:      make(chan struct{}),
 	}
 	c.loadJSON(filepath.Join(opts.ConfigDir, "devices.json"), &c.prefs)
 	c.loadJSON(filepath.Join(opts.DataDir, "history.json"), &c.history)
 	c.local = &localRoute{c: c}
+	key, err := identity.LoadOrCreateKey(filepath.Join(opts.ConfigDir, "identity"))
+	if err != nil {
+		return nil, err
+	}
+	c.server = newServerRoute(c, key)
 	return c, nil
 }
 
@@ -151,6 +162,7 @@ func (c *Core) startRoutes() error {
 	c.routes = nil
 	c.routeErr = ""
 	c.mu.Unlock()
+	_ = c.server.Start()
 	if !cfg.Network.LocalSend {
 		return nil
 	}
@@ -164,7 +176,6 @@ func (c *Core) startRoutes() error {
 	c.mu.Lock()
 	c.routes = append(c.routes, c.local)
 	c.mu.Unlock()
-	// Alpha 0.2: if cfg.Server.Enabled, start the server route here.
 	return nil
 }
 
@@ -180,6 +191,42 @@ func (c *Core) stopRoutes() {
 	c.emitDevices()
 }
 
+// remoteChanged: devices or state of the server route changed.
+func (c *Core) remoteChanged() {
+	c.emitDevices()
+	c.emit("server", c.server.Status())
+}
+
+// ServerStatus describes the server connection and paired devices.
+func (c *Core) ServerStatus() ServerStatus { return c.server.Status() }
+
+// JoinServer turns the server route on with an address and, the first
+// time, an invite code from the server's owner.
+func (c *Core) JoinServer(address, invite string) error {
+	n := c.cfg.Get()
+	n.Server.Enabled = true
+	n.Server.Address = strings.TrimRight(strings.TrimSpace(address), "/")
+	c.server.setInvite(invite)
+	c.server.Stop()
+	return c.UpdateConfig(n)
+}
+
+// PairCreate asks the server for a pairing code to show.
+func (c *Core) PairCreate(ctx context.Context) (PairCode, error) { return c.server.PairCreate(ctx) }
+
+// PairClaim pairs with the device showing code.
+func (c *Core) PairClaim(ctx context.Context, code string) (PairedPeer, error) {
+	return c.server.PairClaim(ctx, code)
+}
+
+// Unpair forgets a paired device.
+func (c *Core) Unpair(ctx context.Context, id string) error { return c.server.Unpair(ctx, id) }
+
+func (c *Core) isPaired(fp string) bool {
+	_, ok := c.server.pairedByFP(fp)
+	return ok
+}
+
 // Close stops everything.
 func (c *Core) Close() {
 	select {
@@ -193,6 +240,7 @@ func (c *Core) Close() {
 	}
 	c.mu.Unlock()
 	c.stopRoutes()
+	c.server.Stop()
 }
 
 // Identity returns the device fingerprint.
@@ -212,6 +260,14 @@ func (c *Core) UpdateConfig(n config.Config) error {
 	}
 	n = c.cfg.Get()
 	restart := old.Network != n.Network
+	if old.Server != n.Server || (restart && old.Network.LocalSend != n.Network.LocalSend) {
+		c.server.Stop()
+		_ = c.server.Start()
+	} else if old.Device != n.Device {
+		if cl, err := c.server.conn(); err == nil {
+			_ = cl.Send(signalRename(n.Device.Name))
+		}
+	}
 	if restart {
 		c.stopRoutes()
 		if err := c.startRoutes(); err != nil {
@@ -226,6 +282,33 @@ func (c *Core) UpdateConfig(n config.Config) error {
 	return nil
 }
 
+// SetReceiving turns receiving off (who_can_send = "nobody") or back on,
+// restoring the choice in use before it was turned off. The core keeps
+// running, so this device can still send.
+func (c *Core) SetReceiving(on bool) error {
+	n := c.cfg.Get()
+	mark := filepath.Join(c.opts.ConfigDir, "receive-before-off")
+	if !on {
+		if n.Receive.WhoCanSend == config.WhoNobody {
+			return nil
+		}
+		_ = os.WriteFile(mark, []byte(n.Receive.WhoCanSend), 0o600)
+		n.Receive.WhoCanSend = config.WhoNobody
+		return c.UpdateConfig(n)
+	}
+	if n.Receive.WhoCanSend != config.WhoNobody {
+		return nil
+	}
+	n.Receive.WhoCanSend = config.WhoEveryone
+	if b, err := os.ReadFile(mark); err == nil {
+		if w := strings.TrimSpace(string(b)); w == config.WhoPaired || w == config.WhoEveryone {
+			n.Receive.WhoCanSend = w
+		}
+	}
+	_ = os.Remove(mark)
+	return c.UpdateConfig(n)
+}
+
 // Status is shown by the interface.
 type Status struct {
 	Version     string   `json:"version"`
@@ -237,6 +320,8 @@ type Status struct {
 	Multicast   bool     `json:"multicast"`
 	Error       string   `json:"error,omitempty"`
 	ConfigPath  string   `json:"config_path"`
+	// Receiving is false when who_can_send is "nobody".
+	Receiving bool `json:"receiving"`
 }
 
 func (c *Core) Status() Status {
@@ -245,7 +330,8 @@ func (c *Core) Status() Status {
 	running := len(c.routes) > 0
 	errS := c.routeErr
 	c.mu.Unlock()
-	s := Status{Version: Version, Name: cfg.Device.Name, Fingerprint: c.id.Fingerprint, LocalSend: running, Error: errS, ConfigPath: c.cfg.Path()}
+	s := Status{Version: Version, Name: cfg.Device.Name, Fingerprint: c.id.Fingerprint, LocalSend: running, Error: errS, ConfigPath: c.cfg.Path(),
+		Receiving: cfg.Receive.WhoCanSend != config.WhoNobody}
 	if running {
 		s.Port = c.local.Port()
 		if n := c.local.n(); n != nil {
@@ -302,8 +388,29 @@ func (c *Core) Devices() []Device {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	out := make([]Device, 0, len(c.devices))
+	seen := map[string]int{}
 	for _, d := range c.devices {
+		seen[d.Fingerprint] = len(out)
 		out = append(out, *d)
+	}
+	c.mu.Unlock()
+	remote := c.server.devices()
+	c.mu.Lock()
+	for _, d := range remote {
+		if i, ok := seen[d.Fingerprint]; ok {
+			out[i].Paired, out[i].Remote = true, true
+			continue
+		}
+		p := c.prefs[d.Fingerprint]
+		d.Favorite, d.AutoAccept = p.Favorite, p.AutoAccept
+		out = append(out, d)
+	}
+	for i := range out {
+		if !out[i].Paired && out[i].Route == "localsend" {
+			if _, ok := c.server.pairedByFP(out[i].Fingerprint); ok {
+				out[i].Paired = true
+			}
+		}
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Favorite != out[j].Favorite {
@@ -548,6 +655,10 @@ func (c *Core) incoming(ctx context.Context, req Request, message *string, trust
 	c.mu.Lock()
 	p := c.prefs[req.Peer.Fingerprint]
 	c.mu.Unlock()
+	// Devices paired through the server count as favorites.
+	if trusted && c.isPaired(req.Peer.Fingerprint) {
+		p.Favorite = true
+	}
 	known := trusted && (p.Favorite || p.AutoAccept)
 	switch cfg.Receive.WhoCanSend {
 	case config.WhoNobody:
@@ -685,19 +796,31 @@ func (c *Core) receiveEvent(id, kind, fileID, fileName, path string, bytes, tota
 
 // Send starts an outgoing transfer and returns its id.
 func (c *Core) Send(fp string, paths []string, text *string, pin string) (string, error) {
+	// The local network first; a paired device that is not here goes
+	// through the server.
 	c.mu.Lock()
-	d, ok := c.devices[fp]
+	d, onLAN := c.devices[fp]
 	var dev Device
-	if ok {
+	if onLAN {
 		dev = *d
 	}
 	c.mu.Unlock()
-	if !ok {
-		return "", errors.New("aparelho não está por perto")
+	var r Route
+	if onLAN {
+		r = c.routeByName(dev.Route)
 	}
-	r := c.routeByName(dev.Route)
+	var remoteDev *Device
+	for _, rd := range c.server.devices() {
+		if rd.Fingerprint == fp {
+			rd := rd
+			remoteDev = &rd
+		}
+	}
 	if r == nil {
-		return "", errors.New("rota indisponível")
+		if remoteDev == nil {
+			return "", errors.New("aparelho não está por perto")
+		}
+		dev, r = *remoteDev, c.server
 	}
 	var items []SendItem
 	var files []FileInfo
@@ -723,9 +846,14 @@ func (c *Core) Send(fp string, paths []string, text *string, pin string) (string
 	c.mu.Unlock()
 	peer := PeerRef{Fingerprint: dev.Fingerprint, Alias: dev.Alias, DeviceType: dev.DeviceType, DeviceModel: dev.DeviceModel, IP: dev.IP, Verified: dev.Verified}
 	c.addTransfer(&Transfer{ID: id, Direction: "out", Peer: peer, State: StateWaiting, Files: len(items), Text: text != nil && len(paths) == 0})
+	path := "lan"
+	if r == Route(c.server) {
+		path = ""
+	}
+	c.updateTransfer(id, func(t *Transfer) { t.Path = path })
 	go func() {
 		defer cancel()
-		err := r.Send(ctx, dev, items, pin, func(p Progress) {
+		report := func(p Progress) {
 			c.mu.Lock()
 			if p.SessionID != "" {
 				og.sessionID = p.SessionID
@@ -740,8 +868,18 @@ func (c *Core) Send(fp string, paths []string, text *string, pin string) (string
 				}
 				t.Bytes, t.Total, t.Current = p.Bytes, p.Total, p.FileName
 				t.FilesDone, t.Files = p.FilesDone, p.Files
+				if p.Path != "" {
+					t.Path = p.Path
+				}
 			})
-		})
+		}
+		err := r.Send(ctx, dev, items, pin, report)
+		// The device was on the local network but did not answer there:
+		// try the server before giving up.
+		if err != nil && r != Route(c.server) && remoteDev != nil && fallbackToServer(err) && ctx.Err() == nil {
+			c.updateTransfer(id, func(t *Transfer) { t.Path = ""; t.Bytes = 0 })
+			err = c.server.Send(ctx, *remoteDev, items, pin, report)
+		}
 		c.mu.Lock()
 		delete(c.outgoing, id)
 		by := og.canceledBy
@@ -761,8 +899,15 @@ func (c *Core) Send(fp string, paths []string, text *string, pin string) (string
 			state, errS = StateFailed, "too_many_attempts"
 		case errors.Is(err, context.Canceled):
 			state, errS = StateCanceled, by
+		case errors.Is(err, errCanceledByReceiver):
+			state, errS = StateCanceled, "canceled_by_receiver"
 		default:
 			state, errS = StateFailed, err.Error()
+		}
+		if state == StatePINRequired {
+			c.mu.Lock()
+			c.pinRetry[id] = pinRetry{fp: fp, paths: paths, text: text, until: time.Now().Add(15 * time.Minute)}
+			c.mu.Unlock()
 		}
 		c.updateTransfer(id, func(t *Transfer) {
 			t.State = state
@@ -779,6 +924,45 @@ func (c *Core) Send(fp string, paths []string, text *string, pin string) (string
 		}
 	}()
 	return id, nil
+}
+
+type pinRetry struct {
+	fp    string
+	paths []string
+	text  *string
+	until time.Time
+}
+
+// RetryWithPIN sends again what a transfer that stopped at "pin_required"
+// was sending, now with the PIN. Any client can do it, not only the one
+// that started the transfer. Returns the new transfer id.
+func (c *Core) RetryWithPIN(id, pin string) (string, error) {
+	c.mu.Lock()
+	now := time.Now()
+	for k, r := range c.pinRetry {
+		if now.After(r.until) {
+			delete(c.pinRetry, k)
+		}
+	}
+	r, ok := c.pinRetry[id]
+	delete(c.pinRetry, id)
+	c.mu.Unlock()
+	if !ok {
+		return "", errors.New("esse envio não está esperando um PIN")
+	}
+	return c.Send(r.fp, r.paths, r.text, pin)
+}
+
+// fallbackToServer: errors that mean "could not reach it here", not a
+// decision of the receiver.
+func fallbackToServer(err error) bool {
+	var se *localsend.StatusError
+	switch {
+	case errors.Is(err, localsend.ErrDeclined), errors.Is(err, localsend.ErrBusy), errors.Is(err, localsend.ErrPINRequired),
+		errors.Is(err, localsend.ErrPINInvalid), errors.Is(err, localsend.ErrTooMany), errors.As(err, &se):
+		return false
+	}
+	return true
 }
 
 // Cancel stops a transfer (either direction) or declines a request.
@@ -800,6 +984,7 @@ func (c *Core) Cancel(id string) error {
 		for _, r := range routes {
 			r.CancelIncoming(id)
 		}
+		c.server.CancelIncoming(id)
 	default:
 		return errors.New("transferência não encontrada")
 	}

@@ -3,18 +3,26 @@
 
 SHELL := /bin/bash
 ENV := source scripts/env.sh &&
-VERSION := 0.1.0-alpha
+VERSION := 0.2.0-alpha
 LDFLAGS := -s -w
 
-.PHONY: all build build-arm64 test test-go test-race test-ui interop run package deb clean
+.PHONY: all build build-server server-package package-arm64 release-assets build-arm64 test test-go test-race test-ui interop run package deb clean
 
 all: build
 
 build:
 	$(ENV) go build -ldflags '$(LDFLAGS)' -o dist/tossboxd ./cmd/tossboxd
 
+# O servidor (opcional, auto-hospedado): binário estático, sem cgo.
+build-server:
+	$(ENV) go build -ldflags '$(LDFLAGS)' -o dist/tossbox-server ./cmd/tossbox-server
+
+server-package: build-server
+	bash deploy/package.sh $(VERSION)
+
 build-arm64:
 	$(ENV) GOARCH=arm64 go build -ldflags '$(LDFLAGS)' -o dist/arm64/tossboxd ./cmd/tossboxd
+	$(ENV) GOARCH=arm64 go build -ldflags '$(LDFLAGS)' -o dist/arm64/tossbox-server ./cmd/tossbox-server
 
 test: test-go test-ui
 
@@ -36,6 +44,13 @@ run: build
 
 package: build
 	bash scripts/package.sh $(VERSION)
+
+# Pacote para ARM 64 bits (Raspberry Pi 4/5 e afins): o núcleo é Go puro.
+package-arm64:
+	ARCH=arm64 bash scripts/package.sh $(VERSION)
+
+# Tudo o que vai numa versão publicada: amd64 e arm64.
+release-assets: package package-arm64 server-package
 
 deb: build
 	bash scripts/package-deb.sh $(VERSION)

@@ -180,8 +180,33 @@ STRINGS = {
     "tray.request": ("{name} quer enviar {what}", "{name} wants to send {what}"),
     "tray.received": ("Recebido de {name}: {what}", "Received from {name}: {what}"),
     "tray.message": ("Mensagem de {name}", "Message from {name}"),
+    "tray.sent": ("Enviado para {name}", "Sent to {name}"),
+    "tray.declined": ("{name} recusou o envio", "{name} declined"),
+    "tray.failed": ("O envio para {name} não deu certo", "Sending to {name} failed"),
+    "tray.receiving": ("Receber arquivos", "Receive files"),
+    "tray.about": ("Sobre o Tossbox", "About Tossbox"),
+    # escolher aparelho (tossbox --send)
+    "pick.title": ("Enviar com o Tossbox", "Send with Tossbox"),
+    "pick.heading": ("Enviar para…", "Send to…"),
+    "pick.folder": ("{name} (pasta)", "{name} (folder)"),
+    "pick.and_more": ("{first} e mais {n}", "{first} and {n} more"),
+    "route.via_server": ("pelo servidor", "via server"),
+    # sobre
+    "about.title": ("Sobre o Tossbox", "About Tossbox"),
+    "about.version": ("Versão {version}", "Version {version}"),
+    "about.credits": (
+        "Compatível com o LocalSend (protocolo v2). Feito com Go, Pion WebRTC e PyQt5.",
+        "Compatible with LocalSend (protocol v2). Built with Go, Pion WebRTC and PyQt5.",
+    ),
+    "about.license": (
+        "Software livre sob a Licença Apache 2.0. © 2026 Os autores do Tossbox.",
+        "Free software under the Apache License 2.0. © 2026 The Tossbox authors.",
+    ),
+    "about.site": ("Página do projeto", "Project page"),
+    "about.license_button": ("Licença", "License"),
     # tamanhos e contagens
     "count.files": ("{n} arquivos", "{n} files"),
+    "count.items": ("{n} itens", "{n} items"),
     "count.file": ("1 arquivo", "1 file"),
     "count.devices": ("{n} aparelhos", "{n} devices"),
     "count.device": ("1 aparelho", "1 device"),

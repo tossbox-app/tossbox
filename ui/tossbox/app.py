@@ -1,6 +1,6 @@
 """Aplicativo Tossbox para Linux: bandeja, janela e diálogos sobre o tossboxd."""
 
-import argparse
+import json
 import os
 import sys
 import time
@@ -10,7 +10,9 @@ from PyQt5.QtNetwork import QLocalServer, QLocalSocket
 from PyQt5.QtWidgets import QAction, QApplication, QFileDialog, QMenu, QMessageBox, QSystemTrayIcon
 
 from . import VERSION, api, paths, theme
+from .dialogs.about import AboutDialog
 from .dialogs.history import HistoryDialog
+from .dialogs.send import SendPicker
 from .dialogs.settings import SettingsDialog
 from .dialogs.simple import MessageDialog, PinDialog, RequestDialog, SendTextDialog, show_in_folder
 from .i18n import set_language, tr
@@ -25,7 +27,9 @@ class Controller(QObject):
         self.client = client
         self.state = AppState()
         self.requests = {}       # id -> RequestDialog
-        self.pending_sends = {}  # id da transferência -> (aparelho, arquivos, texto)
+        self.pin_asked = set()   # envios que pararam pedindo PIN e já perguntamos
+        self.pickers = []        # janelas "Enviar para…" abertas
+        self.about_dlg = None
         self.dismissed = set()
         self.notified = set()
         self.settings_dlg = None
@@ -123,10 +127,39 @@ class Controller(QObject):
         a = m.addAction(tr("main.settings") + "…")
         a.triggered.connect(self.open_settings)
         m.addSeparator()
+        self.tray_receiving = QAction(tr("tray.receiving"), m, checkable=True)
+        self.tray_receiving.toggled.connect(self.set_receiving)
+        m.addAction(self.tray_receiving)
+        m.aboutToShow.connect(self._sync_tray)
+        a = m.addAction(tr("tray.about"))
+        a.triggered.connect(self.open_about)
+        m.addSeparator()
         a = m.addAction(tr("tray.quit"))
         a.triggered.connect(self.quit)
         self.tray_menu = m
         self.tray.setContextMenu(m)
+
+    def receiving(self):
+        return ((self.state.config or {}).get("receive") or {}).get("who_can_send", "everyone") != "nobody"
+
+    def _sync_tray(self):
+        self.tray_receiving.blockSignals(True)
+        self.tray_receiving.setChecked(self.receiving())
+        self.tray_receiving.blockSignals(False)
+
+    def set_receiving(self, on):
+        try:
+            self.client.set_receiving(on)
+        except Exception:
+            pass
+
+    def open_about(self):
+        if self.about_dlg is None:
+            self.about_dlg = AboutDialog(resolve_icon_theme(self.icon_theme(), self._dark).replace("mono", "azul"),
+                                         self.window if self.window.isVisible() else None)
+        self.about_dlg.show()
+        self.about_dlg.raise_()
+        self.about_dlg.activateWindow()
 
     def _fill_tray_send(self):
         self.tray_send.clear()
@@ -179,6 +212,8 @@ class Controller(QObject):
             return
         if typ == "devices":
             self.window.radar.set_devices(self.state.devices)
+            for p in self.pickers:
+                p.set_devices(self.state.devices)
         elif typ in ("status", "config", "scanning"):
             if typ == "config":
                 self.apply_theme()
@@ -223,18 +258,22 @@ class Controller(QObject):
         self.window.strip.set_transfers(visible)
 
     def on_transfer(self, t):
+        """Vale para qualquer transferência, também as começadas por outro
+        programa pela API (menu "Compartilhar", linha de comando)."""
         self.update_strip()
         tid = t.get("id")
         state = t.get("state")
+        out = t.get("direction") == "out"
         name = (t.get("peer") or {}).get("alias") or "?"
-        if state == "pin_required" and tid in self.pending_sends:
-            fp, files, text = self.pending_sends.pop(tid)
-            QTimer.singleShot(0, lambda: self.ask_pin(fp, files, text, t.get("error") == "pin_invalid"))
-        elif state in ("done", "failed", "canceled", "declined", "busy"):
-            self.pending_sends.pop(tid, None)
-        if state == "done" and t.get("direction") == "in":
+        if state == "pin_required" and out and tid not in self.pin_asked:
+            self.pin_asked.add(tid)
+            QTimer.singleShot(0, lambda: self.ask_pin(t))
+        if state == "done" and not out:
             what = count_files(len(t.get("received") or [])) + " (%s)" % format_size(t.get("total"))
             self.notify(tr("app.name"), tr("tray.received", name=name, what=what), key="done:" + tid)
+        elif out and state in ("done", "declined", "failed"):
+            key = {"done": "tray.sent", "declined": "tray.declined", "failed": "tray.failed"}[state]
+            self.notify(tr("app.name"), tr(key, name=name), key="out:" + tid)
 
     def on_request(self, req):
         rid = req.get("id")
@@ -381,18 +420,38 @@ class Controller(QObject):
 
     def _send(self, fp, files, text, pin=""):
         try:
-            tid = self.client.send(fp, files, text, pin)
-            self.pending_sends[tid] = (fp, files, text)
+            self.client.send(fp, files, text, pin)
         except api.ApiError as e:
             QMessageBox.warning(self.window, tr("app.name"), e.message)
         except OSError as e:
             QMessageBox.warning(self.window, tr("app.name"), str(e))
 
-    def ask_pin(self, fp, files, text, wrong):
-        dev = self.state.device(fp) or {"fingerprint": fp}
-        dlg = PinDialog(dev, wrong, self.window if self.window.isVisible() else None)
+    def ask_pin(self, t):
+        peer = t.get("peer") or {}
+        dev = self.state.device(peer.get("fingerprint")) or peer
+        dlg = PinDialog(dev, t.get("error") == "pin_invalid", self.window if self.window.isVisible() else None)
+        dlg.setWindowFlag(Qt.WindowStaysOnTopHint, True)
         if dlg.exec_() and dlg.value():
-            self._send(fp, files, text, dlg.value())
+            try:
+                self.client.retry_pin(t["id"], dlg.value())
+            except api.ApiError as e:
+                QMessageBox.warning(self.window if self.window.isVisible() else None, tr("app.name"), e.message)
+            except OSError as e:
+                QMessageBox.warning(None, tr("app.name"), str(e))
+
+    def open_send_picker(self, paths_):
+        """tossbox --send: escolher o aparelho para estes arquivos."""
+        dlg = SendPicker(paths_, self.window if self.window.isVisible() else None)
+        dlg.setAttribute(Qt.WA_DeleteOnClose, True)
+        dlg.set_devices(self.state.devices)
+        dlg.chosen.connect(self.send_paths)
+        dlg.refresh.connect(self.refresh)
+        dlg.finished.connect(lambda _=0, d=dlg: self.pickers.remove(d) if d in self.pickers else None)
+        self.pickers.append(dlg)
+        self.refresh()
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
 
     def cancel_transfer(self, tid):
         try:
@@ -411,13 +470,13 @@ class Controller(QObject):
             show_in_folder(rec[0].get("path"))
 
 
-def single_instance(name):
-    """Se já houver uma janela do Tossbox aberta, pede para ela aparecer."""
+def single_instance(name, message=b"show\n"):
+    """Se já houver um Tossbox aberto, entrega a mensagem a ele e retorna None."""
     sock = QLocalSocket()
     sock.connectToServer(name)
     if sock.waitForConnected(300):
-        sock.write(b"show\n")
-        sock.waitForBytesWritten(300)
+        sock.write(message)
+        sock.waitForBytesWritten(1000)
         sock.disconnectFromServer()
         return None
     QLocalServer.removeServer(name)
@@ -426,24 +485,36 @@ def single_instance(name):
     return server
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(prog="tossbox", description="Tossbox")
-    parser.add_argument("--hidden", action="store_true", help="começa só na bandeja")
-    parser.add_argument("--version", action="store_true")
-    args, qt_args = parser.parse_known_args(argv if argv is not None else sys.argv[1:])
-    if args.version:
-        print("tossbox", VERSION)
-        return 0
+def handle_message(ctl, line):
+    """Mensagens de outra chamada de "tossbox": "show" ou "send <json>"."""
+    line = line.strip()
+    if line.startswith("send "):
+        try:
+            paths_ = [p for p in json.loads(line[5:]) if isinstance(p, str)]
+        except ValueError:
+            return
+        if paths_:
+            ctl.open_send_picker(paths_)
+    elif line:
+        ctl.show_window()
+
+
+def run(hidden=False, send=None, qt_args=()):
     QCoreApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     QCoreApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
-    app = QApplication([sys.argv[0]] + qt_args)
-    app.setApplicationName("Tossbox")
+    # argv[0] e applicationName "tossbox": a classe da janela (WM_CLASS) e o
+    # app id do Wayland ficam "tossbox", não "__main__.py".
+    app = QApplication(["tossbox"] + list(qt_args))
+    app.setApplicationName("tossbox")
+    app.setApplicationDisplayName("Tossbox")
     app.setDesktopFileName("tossbox")
     app.setQuitOnLastWindowClosed(False)
     theme.init_fonts()
     app.setFont(theme.font(13))
 
-    server = single_instance("tossbox-ui-%d" % os.getuid())
+    message = b"show\n" if not send else ("send " + json.dumps(send) + "\n").encode()
+    # TOSSBOX_INSTANCE separa uma segunda cópia (testes) da janela do usuário.
+    server = single_instance("tossbox-ui-%d%s" % (os.getuid(), os.environ.get("TOSSBOX_INSTANCE", "")), message)
     if server is None:
         return 0
 
@@ -458,16 +529,34 @@ def main(argv=None):
     except Exception:
         cfg = {}
     set_language(((cfg or {}).get("interface") or {}).get("language", "pt-BR"))
-    ctl = Controller(app, client, hidden=args.hidden)
+    ctl = Controller(app, client, hidden=hidden or bool(send))
     ctl.state.config = cfg or {}
     ctl.apply_theme(force=True)
+    if send:
+        QTimer.singleShot(0, lambda: ctl.open_send_picker(send))
 
     def on_new_connection():
         c = server.nextPendingConnection()
-        if c:
-            c.readyRead.connect(lambda: ctl.show_window())
+        if not c:
+            return
+        buf = bytearray()
+
+        def read():
+            buf.extend(bytes(c.readAll()))
+            while b"\n" in buf:
+                i = buf.index(b"\n")
+                line = bytes(buf[:i]).decode("utf-8", "replace")
+                del buf[:i + 1]
+                handle_message(ctl, line)
+        c.readyRead.connect(read)
+        c.disconnected.connect(c.deleteLater)
     server.newConnection.connect(on_new_connection)
     return app.exec_()
+
+
+def main(argv=None):
+    from .cli import main as cli_main
+    return cli_main(argv)
 
 
 if __name__ == "__main__":

@@ -240,6 +240,125 @@ class TestTransfers(ThemedTest):
         self.assertFalse(s.isVisibleTo(None) and s.rows[0].isVisible())
 
 
+class TestPomarIntegration(ThemedTest):
+    """tossbox --send, Sobre, PIN de envios começados fora da janela."""
+
+    def test_send_picker(self):
+        from tossbox.dialogs.send import SendPicker, describe_items
+        d = tempfile.mkdtemp()
+        f = os.path.join(d, "relatório.pdf")
+        open(f, "w").close()
+        self.assertEqual(describe_items([f]), "relatório.pdf")
+        self.assertEqual(describe_items([f, d, d]), "relatório.pdf e mais 2")
+        self.assertIn("(pasta)", describe_items([d]))
+
+        def check(dark):
+            dlg = SendPicker([f, d])
+            got = []
+            dlg.chosen.connect(lambda fp, paths: got.append((fp, paths)))
+            dlg.set_devices([])
+            self.assertTrue(dlg.empty.isVisibleTo(dlg) or dlg.empty.parent() is not None)
+            dlg.set_devices(DEVICES + [{"fingerprint": "SRV:ab", "alias": "Celular longe", "route": "server", "remote": True}])
+            dlg.show()
+            app.processEvents()
+            dlg.grab()
+            from tossbox.dialogs.send import DeviceRow
+            rows = dlg.findChildren(DeviceRow)
+            self.assertEqual(len(rows), 4)
+            self.assertEqual(rows[0].device["alias"], "Celular do João")  # favorito primeiro
+            far = [r for r in rows if r.device["fingerprint"] == "SRV:ab"][0]
+            from tossbox.dialogs.send import device_hint
+            self.assertEqual(device_hint(far.device), "pelo servidor")
+            far.click()
+            self.assertEqual(got, [("SRV:ab", [f, d])])
+            self.assertFalse(dlg.isVisible())
+        self.for_each_theme(check)
+
+    def test_about(self):
+        from tossbox import VERSION
+        from tossbox.dialogs.about import AboutDialog
+        from tossbox.widgets.common import Label
+
+        def check(dark):
+            dlg = AboutDialog()
+            dlg.show()
+            app.processEvents()
+            dlg.grab()
+            texts = " ".join(lb.text() for lb in dlg.findChildren(Label))
+            self.assertIn(VERSION, texts)
+            self.assertIn("Apache", texts)
+            dlg.close()
+        self.for_each_theme(check)
+
+    def test_cli_parse(self):
+        from tossbox import cli
+        a, rest = cli.parse(["--send", "a.txt", "b"])
+        self.assertEqual(a.send, ["a.txt", "b"])
+        a, rest = cli.parse(["--receiving", "off"])
+        self.assertEqual(a.receiving, "off")
+        a, rest = cli.parse(["--hidden", "-platform", "offscreen"])
+        self.assertTrue(a.hidden)
+        self.assertEqual(rest, ["-platform", "offscreen"])
+        self.assertEqual(cli.main(["--send", "/nao/existe/arquivo"]), 2)
+
+    def test_pin_for_transfer_started_elsewhere(self):
+        """Um envio começado por outro programa pede PIN: a janela pergunta e repete pela API."""
+        from unittest import mock
+
+        from tossbox import app as appmod
+
+        class Client:
+            def __init__(self):
+                self.calls = []
+
+            def retry_pin(self, tid, pin):
+                self.calls.append((tid, pin))
+                return "novo"
+
+        class FakePin:
+            def __init__(self, dev, wrong, parent):
+                FakePin.args = (dev, wrong)
+
+            def setWindowFlag(self, *a):
+                pass
+
+            def exec_(self):
+                return True
+
+            def value(self):
+                return "4321"
+
+        ctl = mock.Mock()
+        ctl.client = Client()
+        ctl.state = AppState()
+        ctl.pin_asked = set()
+        ctl.window.isVisible.return_value = False
+        t = {"id": "t1", "direction": "out", "state": "pin_required", "error": "pin_invalid",
+             "peer": {"fingerprint": "B" * 64, "alias": "Aparelho B"}}
+        with mock.patch.object(appmod, "PinDialog", FakePin), mock.patch.object(appmod.QTimer, "singleShot",
+                                                                               lambda ms, fn: fn()):
+            ctl.ask_pin = lambda t: appmod.Controller.ask_pin(ctl, t)
+            appmod.Controller.on_transfer(ctl, t)
+            appmod.Controller.on_transfer(ctl, t)  # o mesmo evento de novo: não pergunta duas vezes
+        self.assertEqual(ctl.client.calls, [("t1", "4321")])
+        self.assertEqual(FakePin.args[1], True)
+
+    def test_handle_message(self):
+        from tossbox.app import handle_message
+        calls = []
+
+        class Ctl:
+            def open_send_picker(self, p):
+                calls.append(("send", p))
+
+            def show_window(self):
+                calls.append(("show",))
+        handle_message(Ctl(), 'send ["/a", "/b c"]')
+        handle_message(Ctl(), "show")
+        handle_message(Ctl(), "send {quebrado")
+        self.assertEqual(calls, [("send", ["/a", "/b c"]), ("show",)])
+
+
 class TestAutostart(unittest.TestCase):
     def test_toggle(self):
         with tempfile.TemporaryDirectory() as d:

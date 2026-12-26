@@ -98,6 +98,14 @@ func (s *Server) Listen() error {
 	mux.HandleFunc("DELETE /v1/history", s.clearHistory)
 	mux.HandleFunc("GET /v1/events", s.events)
 	mux.HandleFunc("POST /v1/quit", s.quit)
+	mux.HandleFunc("GET /v1/receiving", s.getReceiving)
+	mux.HandleFunc("PUT /v1/receiving", s.putReceiving)
+	mux.HandleFunc("POST /v1/transfers/{id}/pin", s.retryPIN)
+	mux.HandleFunc("GET /v1/server", s.serverStatus)
+	mux.HandleFunc("POST /v1/server/join", s.serverJoin)
+	mux.HandleFunc("POST /v1/pair/create", s.pairCreate)
+	mux.HandleFunc("POST /v1/pair/claim", s.pairClaim)
+	mux.HandleFunc("DELETE /v1/paired/{id}", s.unpair)
 	s.srv = &http.Server{Handler: s.auth(mux), ReadHeaderTimeout: 10 * time.Second, ErrorLog: log.New(io.Discard, "", 0)}
 	return nil
 }
@@ -298,6 +306,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		{Type: "config", Data: s.Core.Config()},
 		{Type: "devices", Data: s.Core.Devices()},
 		{Type: "favorites", Data: s.Core.Favorites()},
+		{Type: "server", Data: s.Core.ServerStatus()},
 	}
 	for _, t := range s.Core.Transfers() {
 		snapshot = append(snapshot, core.Event{Type: "transfer", Data: t})
@@ -330,4 +339,96 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 			fl.Flush()
 		}
 	}
+}
+
+func (s *Server) serverStatus(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, s.Core.ServerStatus())
+}
+
+func (s *Server) serverJoin(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Address string `json:"address"`
+		Invite  string `json:"invite"`
+	}
+	if err := readJSON(r, &body); err != nil || body.Address == "" {
+		writeErr(w, http.StatusBadRequest, "informe o endereço do servidor")
+		return
+	}
+	if err := s.Core.JoinServer(body.Address, body.Invite); err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, s.Core.ServerStatus())
+}
+
+func (s *Server) pairCreate(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	pc, err := s.Core.PairCreate(ctx)
+	if err != nil {
+		writeErr(w, http.StatusConflict, err.Error())
+		return
+	}
+	writeJSON(w, pc)
+}
+
+func (s *Server) pairClaim(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := readJSON(r, &body); err != nil || body.Code == "" {
+		writeErr(w, http.StatusBadRequest, "informe o código")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
+	defer cancel()
+	p, err := s.Core.PairClaim(ctx, body.Code)
+	if err != nil {
+		writeErr(w, http.StatusConflict, err.Error())
+		return
+	}
+	writeJSON(w, p)
+}
+
+func (s *Server) unpair(w http.ResponseWriter, r *http.Request) {
+	if err := s.Core.Unpair(r.Context(), r.PathValue("id")); err != nil {
+		writeErr(w, http.StatusNotFound, err.Error())
+		return
+	}
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
+func (s *Server) getReceiving(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, map[string]any{"enabled": s.Core.Status().Receiving, "who_can_send": s.Core.Config().Receive.WhoCanSend})
+}
+
+func (s *Server) putReceiving(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if err := readJSON(r, &body); err != nil || body.Enabled == nil {
+		writeErr(w, http.StatusBadRequest, "informe enabled: true ou false")
+		return
+	}
+	if err := s.Core.SetReceiving(*body.Enabled); err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	s.getReceiving(w, r)
+}
+
+func (s *Server) retryPIN(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		PIN string `json:"pin"`
+	}
+	if err := readJSON(r, &body); err != nil || body.PIN == "" {
+		writeErr(w, http.StatusBadRequest, "informe o PIN")
+		return
+	}
+	id, err := s.Core.RetryWithPIN(r.PathValue("id"), body.PIN)
+	if err != nil {
+		writeErr(w, http.StatusConflict, err.Error())
+		return
+	}
+	writeJSON(w, map[string]string{"id": id})
 }

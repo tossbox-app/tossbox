@@ -155,6 +155,30 @@ cd tossbox-0.1.0-alpha-linux-amd64
 Depois abra o **Tossbox** pelo menu de aplicativos ou com `~/.local/bin/tossbox`. Para remover:
 `./install.sh --remover` (seus ajustes em `~/.config/tossbox` ficam).
 
+Para todos os usuários do computador (como root), numa pasta do sistema, com os atalhos em `/usr/local/bin`:
+
+```sh
+sudo ./install.sh --prefix /opt/tossbox
+# opcional: --bindir /usr/local/bin --sharedir /usr/local/share (são os padrões)
+sudo ./install.sh --remover --prefix /opt/tossbox
+```
+
+Ficam `/opt/tossbox/{bin,ui,icons}`, os comandos `tossbox` e `tossboxd` em `/usr/local/bin`, o atalho em
+`/usr/local/share/applications` e os ícones em `/usr/local/share/icons`. Cada usuário tem os próprios ajustes.
+
+### Linha de comando
+
+```sh
+tossbox                       # abre a janela (ou traz a que já está aberta)
+tossbox --hidden              # começa só na bandeja
+tossbox --send foto.jpg Pasta # escolhe para quem enviar (para menus "Compartilhar")
+tossbox --receiving off       # desliga o recebimento (on liga; status mostra); --json para scripts
+```
+
+`--receiving` não abre janela: serve para painéis do sistema. Desligar o recebimento recusa todo pedido (é o
+"Quem pode enviar: Ninguém"), mas o núcleo continua rodando e este computador continua enviando; ao ligar de
+novo, volta a escolha anterior. Pela API local: `GET`/`PUT /v1/receiving` com `{"enabled": false}`.
+
 Se o computador tiver firewall, libere a porta **53317** (TCP e UDP) para a rede local; sem isso os outros
 aparelhos não acham este. No Ubuntu com ufw: `sudo ufw allow 53317`.
 

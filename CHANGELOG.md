@@ -9,6 +9,16 @@
   segue como antes (extensão compatível, veja [PROTOCOLO-LOCALSEND.md](docs/PROTOCOLO-LOCALSEND.md)).
 - Os eventos de recebimento chegam sempre na ordem (antes, "concluído" podia passar na frente do último
   arquivo).
+- `tossbox --send ARQUIVO...` (arquivos e pastas) abre a janela "Enviar para…" com os aparelhos ao vivo; se o
+  Tossbox já está aberto, a janela abre nele. Feito para menus "Compartilhar" do gerenciador de arquivos.
+- A janela pergunta o PIN e mostra avisos também para envios começados por outro programa pela API (antes,
+  só para os que ela mesma começou). Novo: `POST /v1/transfers/{id}/pin` repete um envio que parou pedindo PIN.
+- Ligar e desligar o recebimento sem parar o núcleo: `tossbox --receiving on|off|status`, `GET`/`PUT
+  /v1/receiving` e o item "Receber arquivos" no menu da bandeja. Ao ligar, volta a escolha anterior.
+- Instalação para todos os usuários: `sudo ./install.sh --prefix /opt/tossbox` (comandos em `/usr/local/bin`).
+- Janela "Sobre o Tossbox" (versão, licença, página do projeto), no menu da bandeja e nos Ajustes.
+- A classe da janela (WM_CLASS) e o app id agora são `tossbox` (antes aparecia `__main__.py`).
+- Pacote para ARM 64 bits: `make package-arm64` (e `make release-assets` monta tudo).
 
 ## 0.1.0-alpha — 25 de dezembro de 2026
 

@@ -302,6 +302,31 @@ func TestTwoInstancesLoopback(t *testing.T) {
 		b.do("PUT", "/v1/config", map[string]any{"receive": map[string]any{"who_can_send": "everyone", "folder": b.recv}}, nil)
 	})
 
+	t.Run("receiving off and back on", func(t *testing.T) {
+		b.do("PUT", "/v1/config", map[string]any{"receive": map[string]any{"who_can_send": "paired", "folder": b.recv}}, nil)
+		var rc map[string]any
+		b.do("PUT", "/v1/receiving", map[string]bool{"enabled": false}, &rc)
+		if rc["enabled"] != false || rc["who_can_send"] != "nobody" {
+			t.Fatalf("off: %v", rc)
+		}
+		var st core.Status
+		b.do("GET", "/v1/status", nil, &st)
+		if st.Receiving || !st.LocalSend {
+			t.Fatalf("status %+v", st)
+		}
+		var r map[string]string
+		a.do("POST", "/v1/send", map[string]any{"device": b.core.Fingerprint(), "text": "oi"}, &r)
+		a.waitTransfer(r["id"], core.StateDeclined)
+		// b can still send while not receiving.
+		b.do("POST", "/v1/send", map[string]any{"device": a.core.Fingerprint(), "text": "ainda envio"}, &r)
+		a.waitEvent("message", func(m map[string]any) bool { return m["text"] == "ainda envio" })
+		b.do("PUT", "/v1/receiving", map[string]bool{"enabled": true}, &rc)
+		if rc["enabled"] != true || rc["who_can_send"] != "paired" {
+			t.Fatalf("on: %v", rc)
+		}
+		b.do("PUT", "/v1/config", map[string]any{"receive": map[string]any{"who_can_send": "everyone", "folder": b.recv}}, nil)
+	})
+
 	t.Run("pin", func(t *testing.T) {
 		b.do("PUT", "/v1/config", map[string]any{"receive": map[string]any{"pin": "2468", "folder": b.recv, "who_can_send": "everyone"}}, nil)
 		var r map[string]string
@@ -310,7 +335,17 @@ func TestTwoInstancesLoopback(t *testing.T) {
 		if tr["error"] != "pin_required" {
 			t.Fatalf("error %v", tr["error"])
 		}
-		a.do("POST", "/v1/send", map[string]any{"device": b.core.Fingerprint(), "text": "com pin", "pin": "2468"}, &r)
+		// Any client can answer with the PIN for a transfer it did not start.
+		var bad map[string]string
+		a.do("POST", "/v1/transfers/"+r["id"]+"/pin", map[string]string{"pin": "1111"}, &bad)
+		tr = a.waitTransfer(bad["id"], core.StatePINRequired)
+		if tr["error"] != "pin_invalid" {
+			t.Fatalf("error %v", tr["error"])
+		}
+		if code := a.do("POST", "/v1/transfers/"+r["id"]+"/pin", map[string]string{"pin": "2468"}, nil); code != 409 {
+			t.Fatalf("retry of an already retried transfer: %d", code)
+		}
+		a.do("POST", "/v1/transfers/"+bad["id"]+"/pin", map[string]string{"pin": "2468"}, &r)
 		a.waitTransfer(r["id"], core.StateDone)
 		b.do("PUT", "/v1/config", map[string]any{"receive": map[string]any{"pin": "", "folder": b.recv, "who_can_send": "everyone"}}, nil)
 	})

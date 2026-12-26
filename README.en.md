@@ -157,6 +157,31 @@ cd tossbox-0.1.0-alpha-linux-amd64
 Then open **Tossbox** from the application menu or with `~/.local/bin/tossbox`. To remove it:
 `./install.sh --uninstall` (your settings in `~/.config/tossbox` are kept).
 
+For every user on the computer (as root), in a system folder, with the commands in `/usr/local/bin`:
+
+```sh
+sudo ./install.sh --prefix /opt/tossbox
+# optional: --bindir /usr/local/bin --sharedir /usr/local/share (the defaults)
+sudo ./install.sh --uninstall --prefix /opt/tossbox
+```
+
+This gives `/opt/tossbox/{bin,ui,icons}`, the `tossbox` and `tossboxd` commands in `/usr/local/bin`, the menu
+entry in `/usr/local/share/applications` and icons in `/usr/local/share/icons`. Each user keeps their own
+settings.
+
+### Command line
+
+```sh
+tossbox                       # opens the window (or raises the open one)
+tossbox --hidden              # starts in the tray only
+tossbox --send photo.jpg Dir  # pick who to send to (for "Share" menus)
+tossbox --receiving off       # turns receiving off (on / status); --json for scripts
+```
+
+`--receiving` opens no window: it is meant for system panels. Receiving off declines every request (the same
+as "Who can send: Nobody"), but the core keeps running and this computer can still send; turning it back on
+restores the previous choice. Local API: `GET`/`PUT /v1/receiving` with `{"enabled": false}`.
+
 If the computer has a firewall, allow port **53317** (TCP and UDP) on the local network; otherwise other
 devices cannot find this one. On Ubuntu with ufw: `sudo ufw allow 53317`.
 

@@ -1,7 +1,8 @@
 package config
 
-// A tiny TOML subset, enough for tossbox.toml: [tables], key = value with
-// strings ("basic" and 'literal'), booleans, integers and comments.
+// A tiny TOML subset, enough for tossbox.toml and server.toml: [tables],
+// key = value with strings ("basic" and 'literal'), booleans, integers,
+// one-line arrays of strings and comments.
 // Keeping it here avoids a third-party dependency for a handful of keys.
 
 import (
@@ -14,6 +15,9 @@ import (
 // Doc is a parsed TOML document: table name -> key -> value.
 // Keys outside any table live in table "".
 type Doc map[string]map[string]any
+
+// ParseTOML parses the subset described above.
+func ParseTOML(src string) (Doc, error) { return parseTOML(src) }
 
 func parseTOML(src string) (Doc, error) {
 	doc := Doc{"": {}}
@@ -72,6 +76,8 @@ func parseValue(s string) (any, string, error) {
 			return nil, "", fmt.Errorf("texto sem aspas de fechamento")
 		}
 		return s[1 : end+1], s[end+2:], nil
+	case strings.HasPrefix(s, "["):
+		return parseArray(s[1:])
 	case strings.HasPrefix(s, "true"):
 		return true, s[4:], nil
 	case strings.HasPrefix(s, "false"):
@@ -87,6 +93,34 @@ func parseValue(s string) (any, string, error) {
 		return nil, "", fmt.Errorf("valor não reconhecido: %q", s[:end])
 	}
 	return i, s[end:], nil
+}
+
+// parseArray reads a one-line array of strings: ["a", 'b'].
+func parseArray(s string) (any, string, error) {
+	out := []string{}
+	for {
+		s = strings.TrimSpace(s)
+		if strings.HasPrefix(s, "]") {
+			return out, s[1:], nil
+		}
+		if s == "" {
+			return nil, "", fmt.Errorf("lista sem ] de fechamento")
+		}
+		v, rest, err := parseValue(s)
+		if err != nil {
+			return nil, "", err
+		}
+		str, ok := v.(string)
+		if !ok {
+			return nil, "", fmt.Errorf("listas só podem ter textos")
+		}
+		out = append(out, str)
+		rest = strings.TrimSpace(rest)
+		if strings.HasPrefix(rest, ",") {
+			rest = rest[1:]
+		}
+		s = rest
+	}
 }
 
 func parseBasicString(s string) (any, string, error) {

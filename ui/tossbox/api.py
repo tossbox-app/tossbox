@@ -8,7 +8,13 @@ import socket
 import subprocess
 import time
 
-from PyQt5.QtCore import QThread, pyqtSignal
+try:  # a linha de comando (tossbox --receiving) funciona sem o Qt
+    from PyQt5.QtCore import QThread, pyqtSignal
+except ImportError:  # pragma: no cover
+    QThread = None
+
+    def pyqtSignal(*_):
+        return None
 
 
 def runtime_dir():
@@ -110,6 +116,31 @@ class ControlClient:
     def decide(self, rid, accept, always=False, files=None):
         return self.call("POST", "/v1/requests/%s/decision" % rid, {"accept": accept, "always": always, "files": files or []})
 
+    def retry_pin(self, tid, pin):
+        """Repete um envio que parou pedindo PIN (mesmo se outro programa o começou)."""
+        return self.call("POST", "/v1/transfers/%s/pin" % tid, {"pin": pin})["id"]
+
+    def receiving(self):
+        return self.call("GET", "/v1/receiving")
+
+    def set_receiving(self, on):
+        return self.call("PUT", "/v1/receiving", {"enabled": bool(on)})
+
+    def server_status(self):
+        return self.call("GET", "/v1/server")
+
+    def server_join(self, address, invite=""):
+        return self.call("POST", "/v1/server/join", {"address": address, "invite": invite or ""})
+
+    def pair_create(self):
+        return self.call("POST", "/v1/pair/create", timeout=15)
+
+    def pair_claim(self, code):
+        return self.call("POST", "/v1/pair/claim", {"code": code}, timeout=15)
+
+    def unpair(self, peer_id):
+        return self.call("DELETE", "/v1/paired/%s" % peer_id)
+
     def history(self):
         return self.call("GET", "/v1/history") or []
 
@@ -167,7 +198,10 @@ def start_daemon(client, timeout=8.0):
     return False, True
 
 
-class EventStream(QThread):
+_StreamBase = QThread if QThread is not None else object
+
+
+class EventStream(_StreamBase):
     """Lê /v1/events (SSE) e emite cada evento como sinal na thread da interface."""
 
     event = pyqtSignal(str, object)

@@ -293,3 +293,24 @@ func (c *Client) uploadOne(ctx context.Context, p Peer, session, id, token strin
 	body := io.TeeReader(&countingReader{r: io.LimitReader(fh, f.dto.Size-offset), fn: count}, h)
 	return c.upload(ctx, p, session, id, token, body, f.dto.Size-offset, offset, func() string { return hex.EncodeToString(h.Sum(nil)) })
 }
+
+// OutFile is a file ready to offer, for other routes (the server route).
+type OutFile struct {
+	DTO  FileDTO
+	Path string // empty for text
+	Data []byte
+}
+
+// PrepareFiles expands items like Send does (folders walked, text as a
+// message file).
+func PrepareFiles(items []SendItem) ([]OutFile, error) {
+	fs, err := BuildFiles(items)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]OutFile, len(fs))
+	for i, f := range fs {
+		out[i] = OutFile{DTO: f.dto, Path: f.path, Data: f.data}
+	}
+	return out, nil
+}

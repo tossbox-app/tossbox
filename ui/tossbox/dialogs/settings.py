@@ -275,11 +275,19 @@ class SettingsDialog(BaseDialog):
 
         self.scroll = OpaqueScroll(content)
         self.lay.addWidget(self.scroll, 1)
+        about = Button(tr("tray.about"), "plain")
+        about.clicked.connect(self._about)
         close = Button(tr("tr.close"), "primary")
         close.clicked.connect(self.accept)
-        self.button_row(close)
+        row = self.button_row(close)
+        row.insertWidget(0, about)
         self.resize(600, 680)
         self._loading = False
+
+    def _about(self):
+        from .about import AboutDialog
+        theme_name = resolve_icon_theme(self.cfg["interface"]["icon_theme"], theme.current().dark).replace("mono", "azul")
+        AboutDialog(theme_name, self).exec_()
 
     # favoritos
     def _fill_favorites(self):
