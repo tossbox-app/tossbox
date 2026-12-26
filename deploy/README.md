@@ -97,6 +97,13 @@ No Tossbox do computador: **Ajustes → Servidor Tossbox**, endereço `https://s
 **Entrar**. Os outros aparelhos não precisam de convite: em **Parear aparelho**, um mostra o código (ou o QR)
 e o outro digita.
 
+## App web
+
+O servidor também entrega o app web no próprio endereço (`https://share.example.com`). Para um celular sem o
+Tossbox: no computador, **Ajustes → Servidor Tossbox → Mostrar código** e aponte a câmera do celular para o
+QR; o navegador abre o app já pareando. No Chrome e no Edge, **Instalar app** põe o Tossbox na tela inicial.
+O app precisa de HTTPS (os dois modos acima já dão).
+
 ## Conferir
 
 ```sh

@@ -2,13 +2,33 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tossbox</title>
-<style>
-body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f5f7;color:#1d1d1f}
-@media (prefers-color-scheme:dark){body{background:#1c1c1e;color:#f5f5f7}}
-main{text-align:center;padding:2rem}h1{font-size:1.6rem;margin:.2rem 0}p{opacity:.7}
-</style>
+<meta name="description" content="Envie arquivos para os seus aparelhos, em qualquer rede.">
+<meta name="theme-color" content="#3891F6">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
 </head>
-<body><main><h1>Tossbox</h1><p>Este servidor Tossbox está no ar.</p></main></body>
+<body>
+<header>
+  <img src="/icons/icon-192.png" alt="" width="40" height="40">
+  <div class="title">
+    <h1>Tossbox</h1>
+    <span id="tagline"></span>
+  </div>
+  <div id="status" class="status connecting" role="status"><span class="dot"></span><span id="status-text"></span></div>
+  <button id="install-btn" class="small" hidden></button>
+  <button id="settings-btn" class="icon" aria-label="Ajustes">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7Zm7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.3 7.3 0 0 0-1.69-.98l-.38-2.65A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.61.25-1.17.58-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.49.49 0 0 0 .12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66a.49.49 0 0 0-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.08.73 1.69.98l.38 2.65c.04.24.25.42.49.42h4c.25 0 .45-.18.49-.42l.38-2.65c.61-.25 1.17-.58 1.69-.98l2.49 1.01c.22.08.49 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.66Z"/></svg>
+  </button>
+</header>
+<main id="main"></main>
+<footer id="foot"></footer>
+<div id="modals"></div>
+<div id="toasts" aria-live="polite"></div>
+<noscript>O Tossbox precisa de JavaScript. · Tossbox needs JavaScript.</noscript>
+</body>
 </html>

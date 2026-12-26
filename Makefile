@@ -3,10 +3,10 @@
 
 SHELL := /bin/bash
 ENV := source scripts/env.sh &&
-VERSION := 0.2.0-alpha
+VERSION := 0.3.0-alpha
 LDFLAGS := -s -w
 
-.PHONY: all build build-server server-package package-arm64 release-assets build-arm64 test test-go test-race test-ui interop run package deb clean
+.PHONY: all build build-server server-package package-arm64 release-assets build-arm64 test test-go test-race test-ui test-web interop run package deb clean
 
 all: build
 
@@ -35,6 +35,10 @@ test-race:
 
 test-ui:
 	cd ui && QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -v
+
+# App web num Chrome sem tela (precisa de google-chrome e python3-websocket).
+test-web: build build-server
+	python3 scripts/web-e2e/run.py
 
 interop:
 	bash scripts/interop.sh

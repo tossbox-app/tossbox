@@ -4,6 +4,21 @@
 
 ## Em desenvolvimento
 
+### App web (alpha 0.3)
+- **App web instalável**, entregue pelo próprio `tossbox-server` no endereço dele (por exemplo
+  `https://share.example.com`): funciona no navegador de celulares e computadores sem o Tossbox e pode ser
+  instalado na tela inicial (PWA). JavaScript puro, sem framework e sem nada de fora; claro e escuro;
+  português e inglês.
+- **Pareamento** apontando a câmera para o QR que o Tossbox do computador mostra (o link já leva o código e a
+  chave do aparelho, conferida no pareamento) ou digitando o código de 6 dígitos. O navegador também mostra
+  código e QR para parear outro aparelho.
+- **Envia e recebe** arquivos e textos com um Tossbox pareado ou com outro navegador, pelo servidor (WebRTC
+  direto ou retransmitido pelo TURN), com o mesmo protocolo, as mesmas assinaturas e a mesma retomada do app.
+  Pergunta antes de receber; os arquivos recebidos ficam com o botão **Salvar**.
+- No celular, aparece no menu **Compartilhar** do sistema quando instalado (Web Share Target).
+- A identidade do navegador é uma chave Ed25519 que não sai dele (WebCrypto, não exportável, no IndexedDB).
+- Servidor: `GET /v1/qr` (QR em SVG), tipo certo para o manifest e `no-cache` para os arquivos do app.
+
 ### Rota pelo servidor (alpha 0.2)
 - **`tossbox-server`**, servidor opcional e auto-hospedado: binário Go estático com systemd (sem Docker),
   sinalização por WebSocket, aparelhos identificados por chave Ed25519, convites

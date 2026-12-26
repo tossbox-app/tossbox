@@ -8,7 +8,10 @@ import (
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/json"
+	"io"
+	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -72,6 +75,57 @@ func testServer(t *testing.T, tune func(*Config)) (*Server, string) {
 	hs := httptest.NewServer(s.Handler())
 	t.Cleanup(hs.Close)
 	return s, hs.URL
+}
+
+func TestWebApp(t *testing.T) {
+	_, base := testServer(t, nil)
+	get := func(path string) (*http.Response, string) {
+		t.Helper()
+		r, err := http.Get(base + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Body.Close()
+		b, _ := io.ReadAll(r.Body)
+		return r, string(b)
+	}
+	r, body := get("/")
+	if r.StatusCode != 200 || !strings.Contains(body, "/app.js") {
+		t.Fatalf("index: %d", r.StatusCode)
+	}
+	if csp := r.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'self'") || strings.Contains(csp, "unsafe-eval") {
+		t.Fatalf("csp: %q", csp)
+	}
+	if cc := r.Header.Get("Cache-Control"); cc != "no-cache" {
+		t.Fatalf("cache-control: %q", cc)
+	}
+	for _, f := range []string{"/app.js", "/sw.js", "/style.css", "/sha256.js", "/icons/icon-192.png"} {
+		if r, _ := get(f); r.StatusCode != 200 {
+			t.Fatalf("%s: %d", f, r.StatusCode)
+		}
+	}
+	r, body = get("/manifest.webmanifest")
+	if r.Header.Get("Content-Type") != "application/manifest+json" || !strings.Contains(body, `"share_target"`) {
+		t.Fatalf("manifest: %q", r.Header.Get("Content-Type"))
+	}
+	r, body = get("/v1/qr?text=" + url.QueryEscape("https://share.example.com/#pair=123456&k=abc"))
+	if r.StatusCode != 200 || r.Header.Get("Content-Type") != "image/svg+xml" || !strings.HasPrefix(body, "<svg") {
+		t.Fatalf("qr: %d %q", r.StatusCode, r.Header.Get("Content-Type"))
+	}
+	if r, _ := get("/v1/qr"); r.StatusCode != 400 {
+		t.Fatalf("qr without text: %d", r.StatusCode)
+	}
+	if r, _ := get("/v1/qr?text=" + strings.Repeat("a", 600)); r.StatusCode != 400 {
+		t.Fatalf("long qr: %d", r.StatusCode)
+	}
+	res, err := http.Post(base+"/share-target", "multipart/form-data; boundary=x", strings.NewReader("--x--\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.Request.URL.Path != "/" || res.StatusCode != 200 {
+		t.Fatalf("share-target fallback: %d %s", res.StatusCode, res.Request.URL.Path)
+	}
 }
 
 func TestConfig(t *testing.T) {

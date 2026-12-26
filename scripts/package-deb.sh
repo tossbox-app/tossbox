@@ -3,7 +3,7 @@
 # Optional .deb package (needs dpkg-deb). Installs to /usr.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSAO="${1:-0.2.0-alpha}"
+VERSAO="${1:-0.3.0-alpha}"
 DEBVER="$(echo "$VERSAO" | sed 's/-alpha/~alpha/; s/-beta/~beta/')"
 ARCH="${ARCH:-amd64}"
 command -v dpkg-deb >/dev/null || { echo "dpkg-deb não encontrado" >&2; exit 1; }

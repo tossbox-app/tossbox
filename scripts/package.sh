@@ -3,7 +3,7 @@
 # Builds the tarball: static binary + Python UI + icons + installer.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSAO="${1:-0.2.0-alpha}"
+VERSAO="${1:-0.3.0-alpha}"
 ARCH="${ARCH:-amd64}"
 NOME="tossbox-$VERSAO-linux-$ARCH"
 . scripts/env.sh

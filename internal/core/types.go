@@ -9,7 +9,7 @@ import (
 )
 
 // Version of the Tossbox core.
-const Version = "0.2.0-alpha"
+const Version = "0.3.0-alpha"
 
 // Device is a nearby device.
 type Device struct {

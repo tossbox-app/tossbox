@@ -4,6 +4,21 @@
 
 ## In development
 
+### Web app (alpha 0.3)
+- **Installable web app**, served by `tossbox-server` itself at its address (for example
+  `https://share.example.com`): it works in the browser on phones and computers without Tossbox and can be
+  installed on the home screen (PWA). Plain JavaScript, no framework and nothing external; light and dark;
+  Portuguese and English.
+- **Pairing** by pointing the camera at the QR code shown by Tossbox on the computer (the link carries the code
+  and the device key, checked when pairing) or by typing the 6-digit code. The browser can also show a code
+  and QR to pair another device.
+- **Sends and receives** files and text with a paired Tossbox or another browser through the server (WebRTC,
+  direct or relayed through TURN), with the same protocol, signatures and resume as the app. It asks before
+  receiving; received files get a **Save** button.
+- On phones, it shows up in the system **Share** menu once installed (Web Share Target).
+- The browser identity is an Ed25519 key that never leaves it (WebCrypto, non-extractable, in IndexedDB).
+- Server: `GET /v1/qr` (SVG QR code), the right type for the manifest and `no-cache` for the app files.
+
 ### Server route (alpha 0.2)
 - **`tossbox-server`**, an optional self-hosted server: a static Go binary with systemd (no Docker), WebSocket
   signaling, devices identified by Ed25519 keys, invites (`sudo tossbox-server invite`), pairing with a 6-digit

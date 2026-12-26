@@ -23,7 +23,7 @@
 
 > **🎉 Alpha 0.1 disponível!** App para Linux que envia e recebe na rede local, compatível com o LocalSend.
 > Baixe em [Releases](https://github.com/tossbox-app/tossbox/releases) e veja como [instalar](#instalar).
-> É uma versão de testes: o servidor (0.2) e o app web (0.3) vêm a seguir.
+> É uma versão de testes: o servidor (0.2) e o app web (0.3) já estão no código e entram na próxima versão.
 
 <p align="center">
   <img src="docs/imagens/mac-principal-claro.png" width="49%" alt="Janela principal do Tossbox, tema claro">
@@ -92,10 +92,22 @@ Os detalhes estão em [Como funciona](docs/COMO-FUNCIONA.md).
 | Versão | Conteúdo |
 |---|---|
 | alpha 0.1 | App para Linux: enviar e receber na rede local, compatível com o LocalSend, com bandeja e ajustes |
-| **alpha 0.2** | Servidor auto-hospedado, pareamento e troca automática para fora da rede |
-| alpha 0.3 | App web instalável (celulares e computadores sem o app) |
+| alpha 0.2 | Servidor auto-hospedado, pareamento e troca automática para fora da rede |
+| **alpha 0.3** | App web instalável (celulares e computadores sem o app) |
 | beta | Windows e macOS, pacotes (.deb, Flatpak, AppImage) e imagem Docker do servidor |
 | 1.0 | Estável, com auditoria de segurança do protocolo |
+
+## A alpha 0.3 (em desenvolvimento)
+
+- **App web** no endereço do seu servidor (como `https://share.example.com`): abra no celular, aponte a
+  câmera para o QR em **Ajustes → Servidor Tossbox → Mostrar código** no computador e pronto
+- Envia e recebe arquivos e textos com os seus aparelhos e com outros navegadores pareados, de qualquer rede
+- Instalável na tela inicial; no Android, aparece no menu **Compartilhar**
+
+<p align="center">
+  <img src="docs/imagens/web-principal-claro.png" width="40%" alt="App web do Tossbox no celular, tema claro">
+  <img src="docs/imagens/web-principal-escuro.png" width="40%" alt="App web do Tossbox no celular, tema escuro">
+</p>
 
 ## A alpha 0.2 (em desenvolvimento)
 

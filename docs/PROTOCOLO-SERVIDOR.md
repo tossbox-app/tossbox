@@ -111,3 +111,18 @@ qualquer lado · either side:  cancel {reason}
   sending continues from `offset` if the prefix `sha256` matches. An accepted session is not asked again.
 - Controle de fluxo: o remetente para acima de 4 MB no buffer e volta abaixo de 1 MB. · Flow control: the
   sender pauses above 4 MB buffered and resumes below 1 MB.
+
+## 5. App web · Web app
+
+O app web (`internal/server/web/`, JavaScript puro) segue este mesmo protocolo, com `kind: "web"`. · The web
+app follows this same protocol, with `kind: "web"`.
+
+- Chave Ed25519 criada pelo WebCrypto, não exportável, guardada no IndexedDB da origem do servidor. · Ed25519
+  key made by WebCrypto, non-extractable, kept in the server origin's IndexedDB.
+- O link do QR `https://share.example.com/#pair=CÓDIGO&k=CHAVE` abre o app, que faz `pair_claim` e desfaz o
+  pareamento se a chave do aparelho recebido não for `k`. O fragmento (`#…`) não vai ao servidor. · The QR
+  link opens the app, which runs `pair_claim` and undoes the pairing if the returned device key is not `k`.
+  The fragment never reaches the server.
+- `GET /v1/qr?text=…` desenha um QR em SVG (até 512 caracteres). · draws an SVG QR code (up to 512 chars).
+- O navegador guarda arquivos parciais na memória da página: a retomada vale enquanto a página fica aberta. ·
+  The browser keeps partial files in page memory: resume works while the page stays open.

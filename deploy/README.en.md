@@ -97,6 +97,13 @@ In Tossbox on the computer: **Settings → Tossbox server**, address `https://sh
 then **Join**. Other devices need no invite: in **Pair a device**, one shows the code (or QR) and the other
 enters it.
 
+## Web app
+
+The server also serves the web app at its own address (`https://share.example.com`). For a phone without
+Tossbox: on the computer, **Settings → Tossbox server → Show code**, and point the phone camera at the QR
+code; the browser opens the app and pairs right away. In Chrome and Edge, **Install app** puts Tossbox on the
+home screen. The app needs HTTPS (both modes above provide it).
+
 ## Check
 
 ```sh
