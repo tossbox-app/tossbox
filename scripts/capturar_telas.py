@@ -122,6 +122,10 @@ def main():
     @step(800)
     def s_history():
         try:
+            if ctl.history_dlg is None:
+                print("histórico ainda não aberto; abrindo agora", flush=True)
+                ctl.open_history()
+                qapp.processEvents()
             grab(ctl.history_dlg, "historico")
         finally:
             finish()

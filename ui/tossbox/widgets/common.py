@@ -90,6 +90,29 @@ class Label(QLabel):
         self.setStyleSheet("color: %s; background: transparent;" % pal.hex(getattr(pal, self.role)))
 
 
+class ElidedLabel(Label):
+    """Rótulo de uma linha que corta com "…" em vez de alargar a janela."""
+
+    def __init__(self, text="", *args, **kw):
+        super().__init__(text, *args, **kw)
+        self.full = text
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.setMinimumWidth(40)
+        self.setToolTip(text)
+
+    def setText(self, text):
+        self.full = text
+        self._fit()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._fit()
+
+    def _fit(self):
+        shown = QFontMetrics(self.font()).elidedText(getattr(self, "full", ""), Qt.ElideRight, max(self.width(), 40))
+        QLabel.setText(self, shown)
+
+
 class Button(QAbstractButton):
     """Botão arredondado: primary (cor de destaque), secondary, plain, danger."""
 
@@ -163,9 +186,9 @@ class Button(QAbstractButton):
         p.setBrush(bg)
         p.drawRoundedRect(r, 7, 7)
         if self.hasFocus() and self.kind != "plain":
-            p.setPen(QPen(QColor(pal.accent.red(), pal.accent.green(), pal.accent.blue(), 120), 2))
+            p.setPen(QPen(QColor(pal.accent.red(), pal.accent.green(), pal.accent.blue(), 200), 2))
             p.setBrush(Qt.NoBrush)
-            p.drawRoundedRect(r.adjusted(-0.5, -0.5, 0.5, 0.5), 8, 8)
+            p.drawRoundedRect(r.adjusted(1, 1, -1, -1), 6, 6)
         x = r.left() + 14
         if self.glyph:
             glyphs.tool(p, self.glyph, QRectF(x - 2, r.center().y() - 9, 18, 18), fg)

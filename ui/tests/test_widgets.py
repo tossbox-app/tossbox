@@ -161,6 +161,17 @@ class TestDialogs(ThemedTest):
         d2.decided.connect(lambda rid, ok, always: got.append((rid, ok, always)))
         d2.reject()  # fechar sem responder = recusar
         self.assertEqual(got[-1], ("r1", False, False))
+        # ao abrir, o foco fica em Aceitar e Enter aceita (nunca recusar sem querer)
+        from PyQt5.QtTest import QTest
+        d4 = RequestDialog(req, "~")
+        d4.decided.connect(lambda rid, ok, always: got.append((rid, ok, always)))
+        d4.show()
+        app.processEvents()
+        self.assertIs(d4.focusWidget(), d4.default_button)
+        QTest.keyClick(d4, Qt.Key_Return)
+        self.assertEqual(got[-1], ("r1", True, False))
+        del got[-1]
+        d4.close()
         d3 = RequestDialog(req, "~")
         d3.decided.connect(lambda rid, ok, always: got.append((rid, ok, always)))
         d3.closed_elsewhere()
@@ -168,8 +179,11 @@ class TestDialogs(ThemedTest):
 
     def test_message_and_text_dialogs(self):
         from tossbox.dialogs.simple import MessageDialog, PinDialog, SendTextDialog
-        m = MessageDialog({"alias": "Ana"}, "https://example.com/album")
+        m = MessageDialog({"alias": "Ana"}, "Fotos: https://example.com/album.")
         m.grab()
+        from tossbox.dialogs.simple import URL_RE
+        self.assertEqual(URL_RE.search(m.text).group(1), "https://example.com/album")
+        self.assertIsNone(URL_RE.search("sem link aqui"))
         t = SendTextDialog({"alias": "Ana", "fingerprint": "A"})
         self.assertFalse(t.send.isEnabled() and not t.value().strip())
         t.edit.setPlainText("olá")

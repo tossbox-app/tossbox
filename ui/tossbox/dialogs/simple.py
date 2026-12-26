@@ -74,7 +74,7 @@ class RequestDialog(BaseDialog):
         decline.clicked.connect(lambda: self._answer(False))
         accept.clicked.connect(lambda: self._answer(True))
         self.button_row(decline, accept)
-        accept.setFocus()
+        self.set_default(accept)
         self.setMinimumWidth(460)
 
     def _answer(self, ok):
@@ -95,7 +95,7 @@ class RequestDialog(BaseDialog):
         super().reject()
 
 
-URL_RE = re.compile(r"^(https?://\S+)$", re.I)
+URL_RE = re.compile(r"(https?://[^\s<>\"']+[^\s<>\"'.,;:!?)\]])", re.I)
 
 
 class MessageDialog(BaseDialog):
@@ -115,13 +115,14 @@ class MessageDialog(BaseDialog):
         close = Button(tr("tr.close"), "primary")
         close.clicked.connect(self.accept)
         buttons = [copy]
-        m = URL_RE.match(text.strip())
+        m = URL_RE.search(text)
         if m:
             link = Button(tr("msg.open_link"), "secondary")
             link.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(m.group(1))))
             buttons.append(link)
         buttons.append(close)
         self.button_row(*buttons)
+        self.set_default(close)
         self.setMinimumWidth(440)
 
     def _copy(self, btn):
@@ -139,7 +140,7 @@ class SendTextDialog(BaseDialog):
         self.edit.setFont(theme.font(14))
         self.edit.setMinimumHeight(120)
         clip = QApplication.clipboard().text()
-        if clip and URL_RE.match(clip.strip()):
+        if clip and URL_RE.fullmatch(clip.strip()):
             self.edit.setPlainText(clip.strip())
             self.edit.selectAll()
         self.lay.addWidget(self.edit)
@@ -175,6 +176,7 @@ class PinDialog(BaseDialog):
         ok.clicked.connect(self.accept)
         self.edit.returnPressed.connect(self.accept)
         self.button_row(cancel, ok)
+        self.set_default(ok)
         self.setMinimumWidth(380)
         self.edit.setFocus()
 

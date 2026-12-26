@@ -3,13 +3,13 @@
 import os
 
 from PyQt5.QtCore import QRectF, Qt
-from PyQt5.QtGui import QFont, QPainter, QPen
+from PyQt5.QtGui import QFont, QPainter
 from PyQt5.QtWidgets import QApplication, QHBoxLayout, QMessageBox, QVBoxLayout, QWidget
 
 from .. import theme
 from ..i18n import tr
 from ..model import format_size, history_files_line, history_title, history_when
-from ..widgets.common import Button, Label, OpaqueScroll, paint_avatar
+from ..widgets.common import Button, Card, ElidedLabel, Label, OpaqueScroll, paint_avatar
 from .base import BaseDialog
 from .simple import show_in_folder
 
@@ -28,14 +28,14 @@ class HistoryRow(QWidget):
         state = h.get("state")
         if state in ("canceled", "failed"):
             title += " · " + tr("hist." + state)
-        col.addWidget(Label(title, 13, QFont.DemiBold))
+        col.addWidget(ElidedLabel(title, 13, QFont.DemiBold))
         line = history_files_line(h)
         files = h.get("files") or []
         size = sum(int(f.get("size") or 0) for f in files)
         sub = history_when(h.get("time") or "")
         if size:
             sub += " · " + format_size(size)
-        col.addWidget(Label(line, 12, role="text"))
+        col.addWidget(ElidedLabel(line, 12, role="text"))
         col.addWidget(Label(sub, 11, role="secondary"))
         lay.addLayout(col, 1)
         paths = [f.get("path") for f in files if f.get("path") and os.path.exists(f.get("path"))]
@@ -64,7 +64,7 @@ class HistoryList(QWidget):
         super().__init__(parent)
         self.setAttribute(Qt.WA_OpaquePaintEvent, True)
         self.lay = QVBoxLayout(self)
-        self.lay.setContentsMargins(1, 6, 1, 6)
+        self.lay.setContentsMargins(0, 0, 0, 0)
         self.lay.setSpacing(0)
         self.set_entries(entries)
 
@@ -86,10 +86,7 @@ class HistoryList(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         pal = theme.current()
-        p.fillRect(self.rect(), pal.window)
-        p.setPen(QPen(pal.border, 1))
-        p.setBrush(pal.card)
-        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), 12, 12)
+        p.fillRect(self.rect(), pal.card)
 
 
 class HistoryDialog(BaseDialog):
@@ -98,8 +95,12 @@ class HistoryDialog(BaseDialog):
         self.client = client
         self.lay.addWidget(Label(tr("hist.title"), 20, QFont.Bold))
         self.list = HistoryList(self._load())
-        self.scroll = OpaqueScroll(self.list)
-        self.lay.addWidget(self.scroll, 1)
+        # a borda arredondada fica num cartão por fora da rolagem, para nunca ser
+        # coberta pelo conteúdo
+        self.card = Card(padding=(1, 8, 1, 8))
+        self.scroll = OpaqueScroll(self.list, role="card")
+        self.card.lay.addWidget(self.scroll)
+        self.lay.addWidget(self.card, 1)
         clear = Button(tr("hist.clear"), "secondary")
         clear.clicked.connect(self._clear)
         close = Button(tr("tr.close"), "primary")

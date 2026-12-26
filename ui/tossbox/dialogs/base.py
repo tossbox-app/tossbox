@@ -2,7 +2,7 @@
 
 from PyQt5.QtCore import QRectF, Qt
 from PyQt5.QtGui import QFont, QPainter
-from PyQt5.QtWidgets import QDialog, QHBoxLayout, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QAbstractButton, QDialog, QHBoxLayout, QVBoxLayout, QWidget
 
 from .. import theme
 from ..widgets.common import Label, paint_avatar
@@ -17,6 +17,24 @@ class BaseDialog(QDialog):
         self.lay.setContentsMargins(22, 20, 22, 18)
         self.lay.setSpacing(12)
         self.setStyleSheet(theme.stylesheet(theme.current()))
+        self.default_button = None
+
+    def set_default(self, button):
+        """Botão principal: recebe o foco ao abrir e responde ao Enter."""
+        self.default_button = button
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        fw = self.focusWidget()
+        if self.default_button is not None and (fw is None or isinstance(fw, QAbstractButton)):
+            self.default_button.setFocus(Qt.OtherFocusReason)
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key_Return, Qt.Key_Enter) and self.default_button is not None \
+                and self.default_button.isEnabled() and self.focusWidget().__class__.__name__ != "QPlainTextEdit":
+            self.default_button.click()
+            return
+        super().keyPressEvent(e)
 
     def paintEvent(self, e):
         p = QPainter(self)
