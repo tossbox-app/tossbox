@@ -21,8 +21,16 @@
 
 ---
 
-> **A new project, under construction.** There is nothing to download yet. **Alpha 0.1** is coming soon:
-> follow [Releases](https://github.com/tossbox-app/tossbox/releases) or ⭐ / *Watch* the repository.
+> **A new project, under construction.** **Alpha 0.1** (Linux, local network) already works in this repository
+> and can be [built and installed](#building) by hand, but there is no published release to download yet.
+> Follow [Releases](https://github.com/tossbox-app/tossbox/releases) or ⭐ / *Watch* the repository.
+
+<p align="center">
+  <img src="docs/imagens/mac-principal-claro.png" width="49%" alt="Tossbox main window, light theme">
+  <img src="docs/imagens/mac-recebido-escuro.png" width="49%" alt="Tossbox main window, dark theme, after receiving files">
+</p>
+
+<sub>The interface defaults to Brazilian Portuguese; English can be picked in Settings.</sub>
 
 ## What it is
 
@@ -90,6 +98,67 @@ Details in [How it works](docs/HOW-IT-WORKS.en.md).
 | alpha 0.3 | Installable web app (phones and computers without the app) |
 | beta | Windows and macOS, packages (.deb, Flatpak, AppImage) and a Docker image for the server |
 | 1.0 | Stable, with a security audit of the protocol |
+
+## Alpha 0.1
+
+What already works (Linux):
+
+- Finding devices on the local network (multicast and, if needed, a network sweep) and showing them on a
+  "radar" around **This computer**
+- Sending files, folders, text and links: by dragging onto a device, with the **Send…** button or from the tray
+  icon
+- Receiving with a confirmation request (file list and sizes, **Always accept from this device**), optional
+  PIN, progress, cancel and a history with **Show in folder**
+- Talking to the official LocalSend apps in both directions (tested with LocalSend 1.19)
+- Settings applied instantly: name, folder, who can send (everyone, favorites only, nobody), auto-accept from
+  favorites, PIN, light/dark theme, icon, language (Portuguese or English), open at login
+- The **Server** section is already in Settings, switched off, for alpha 0.2
+
+<details>
+<summary>More screenshots</summary>
+
+| Light | Dark |
+|---|---|
+| ![Incoming request](docs/imagens/pedido-claro.png) | ![Incoming request](docs/imagens/mac-pedido-escuro.png) |
+| ![Message received](docs/imagens/mensagem-claro.png) | ![Message received](docs/imagens/mensagem-escuro.png) |
+| ![Settings](docs/imagens/ajustes-claro.png) | ![Settings](docs/imagens/ajustes-escuro.png) |
+| ![History](docs/imagens/historico-claro.png) | ![History](docs/imagens/historico-escuro.png) |
+
+</details>
+
+## Building
+
+You need **Go 1.27 or newer** (standard library only; the core is a static binary, no cgo) and, for the
+interface, **Python 3** with **PyQt5** (on Ubuntu/Debian: `sudo apt install python3-pyqt5`).
+
+```sh
+git clone https://github.com/tossbox-app/tossbox.git
+cd tossbox
+make build        # builds dist/tossboxd
+make test         # core, end-to-end and interface tests
+make run          # runs Tossbox straight from the source tree
+make package      # builds dist/tossbox-0.1.0-alpha-linux-amd64.tar.gz
+make deb          # optional: builds a .deb (needs dpkg-deb)
+```
+
+Other targets: `make test-race` (race detector, needs gcc), `make build-arm64` and `make interop` (downloads
+the official LocalSend CLI, checks its SHA-256 and tests the two talking to each other).
+
+## Installing
+
+For your user only, no root (into `~/.local`):
+
+```sh
+tar -xzf tossbox-0.1.0-alpha-linux-amd64.tar.gz
+cd tossbox-0.1.0-alpha-linux-amd64
+./install.sh
+```
+
+Then open **Tossbox** from the application menu or with `~/.local/bin/tossbox`. To remove it:
+`./install.sh --uninstall` (your settings in `~/.config/tossbox` are kept).
+
+If the computer has a firewall, allow port **53317** (TCP and UDP) on the local network; otherwise other
+devices cannot find this one. On Ubuntu with ufw: `sudo ufw allow 53317`.
 
 ## Quick answers
 

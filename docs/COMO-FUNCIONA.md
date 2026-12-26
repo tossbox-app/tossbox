@@ -37,8 +37,11 @@ O Tossbox implementa o **protocolo LocalSend v2**, aberto e documentado:
   multicast UDP (`224.0.0.167`, porta `53317`), e responde a quem o procura. Se o multicast estiver bloqueado,
   há uma varredura HTTP da sub-rede como reserva.
 - **Envio:** uma API HTTPS na porta `53317`. O remetente pede para enviar (lista de arquivos), o destinatário
-  aceita ou recusa, e os arquivos seguem em seguida, com retomada em caso de queda.
+  aceita ou recusa, e os arquivos seguem em seguida; um arquivo que falhar pode ser reenviado na mesma sessão.
 - **Segurança:** cada aparelho tem um certificado próprio; a impressão digital anunciada é conferida na conexão.
+
+O resumo do protocolo, fixado na versão da especificação que seguimos e com as notas do que o Tossbox faz em
+cada ponto, está em [PROTOCOLO-LOCALSEND.md](PROTOCOLO-LOCALSEND.md).
 
 Por falar o mesmo protocolo, o Tossbox **envia e recebe dos apps oficiais do LocalSend** (Android, iOS,
 Windows, macOS e Linux) sem nenhuma configuração.
@@ -88,33 +91,64 @@ sequenceDiagram
 
 ## Ajustes do app
 
-Tudo o que muda o comportamento fica nos ajustes:
+Tudo o que muda o comportamento fica nos ajustes (janela **Ajustes**, aplicados na hora):
 
 | Ajuste | Opções |
 |---|---|
 | Nome do aparelho | o que aparece para os outros |
-| Pasta de recebimento | onde os arquivos chegam |
-| Quem pode enviar para mim | todos na rede · só aparelhos pareados · ninguém |
-| Aceitar automaticamente | dos meus aparelhos pareados · nunca |
-| Servidor | endereço (ex.: `https://share.exemplo.com`), ligado ou desligado |
-| Compatibilidade LocalSend | ligada (padrão) ou desligada |
+| Pasta de recebimento | onde os arquivos chegam (padrão `~/Downloads/Tossbox`) |
+| Quem pode enviar para mim | todos na rede · só aparelhos favoritos · ninguém |
+| Aceitar sozinho | dos aparelhos favoritos · de um aparelho marcado com "sempre aceitar" · nunca |
+| PIN | pedir um PIN a quem envia (opcional) |
+| Compatibilidade LocalSend | ligada (padrão) ou desligada; porta (padrão `53317`) |
+| Aparência | automática (segue o sistema), clara ou escura |
 | Tema do ícone | azul, laranja, verde, roxo, rosa, grafite, claro, monocromático ou automático |
+| Idioma | português (padrão) ou inglês |
+| Abrir ao entrar na sessão | desligado por padrão |
+| Servidor | endereço (ex.: `https://share.exemplo.com`), ligado ou desligado (**em breve, alpha 0.2**) |
 
-Exemplo do arquivo de configuração (`~/.config/tossbox/tossbox.toml`):
+Na alpha 0.1, **favoritos** são os aparelhos que você marca na janela principal (clique no aparelho →
+**Favorito**). Quando o pareamento chegar (alpha 0.2), os aparelhos pareados passam a contar como favoritos.
+Para valer como favorito, o aparelho precisa provar a sua identidade (certificado conferido na conexão).
+
+Exemplo do arquivo de configuração (`~/.config/tossbox/tossbox.toml`, escrito pelo app):
 
 ```toml
 [device]
 name = "Notebook da Maria"
+type = "desktop"          # "desktop" | "mobile" | "server" | "headless" | "web"
+model = "Linux"
 
 [receive]
 folder = "~/Downloads/Tossbox"
-who_can_send = "paired"   # "everyone" | "paired" | "nobody"
-auto_accept = true
+who_can_send = "paired"   # "everyone" | "paired" (favoritos) | "nobody"
+auto_accept = true        # aceitar sozinho dos favoritos
+pin = ""                  # vazio = sem PIN
 
-[server]
-enabled = true
+[network]
+localsend = true
+port = 53317
+
+[interface]
+appearance = "auto"       # "auto" | "light" | "dark"
+icon_theme = "auto"
+language = "pt-BR"        # "pt-BR" | "en"
+autostart = false
+
+[server]                  # alpha 0.2
+enabled = false
 address = "https://share.exemplo.com"
 ```
+
+## Como o app é montado (alpha 0.1)
+
+- **`tossboxd`**, o núcleo em Go (binário estático, só biblioteca padrão), faz a descoberta, os envios e os
+  recebimentos, guarda o histórico e os aparelhos favoritos. Cada caminho de envio é uma "rota" plugável: a
+  rede local hoje, o servidor na alpha 0.2.
+- A **interface** (Python 3 + PyQt5) conversa com o núcleo por uma API local num soquete unix
+  (`$XDG_RUNTIME_DIR/tossbox/control.sock`), protegida por um token aleatório, e recebe os eventos em tempo
+  real. O app web da alpha 0.3 vai usar a mesma API pelo servidor.
+- Se a interface fechar, o núcleo segue no ar até você escolher **Sair** na bandeja.
 
 ## O servidor
 

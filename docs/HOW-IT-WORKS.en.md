@@ -37,8 +37,11 @@ Tossbox implements the open, documented **LocalSend v2 protocol**:
   (`224.0.0.167`, port `53317`) and answers whoever looks for it. If multicast is blocked, an HTTP sweep of
   the subnet is the fallback.
 - **Transfer:** an HTTPS API on port `53317`. The sender asks to send (a file list), the receiver accepts or
-  declines, then the files follow, with resume if the connection drops.
+  declines, then the files follow; a file that fails can be sent again within the same session.
 - **Security:** each device has its own certificate; the announced fingerprint is checked on connection.
+
+A summary of the protocol, pinned to the spec version we follow and with notes on what Tossbox does at each
+point, is in [PROTOCOLO-LOCALSEND.md](PROTOCOLO-LOCALSEND.md).
 
 Because it speaks the same protocol, Tossbox **sends to and receives from the official LocalSend apps**
 (Android, iOS, Windows, macOS and Linux) with no setup.
@@ -87,31 +90,64 @@ sequenceDiagram
 
 ## App settings
 
+Everything that changes behaviour lives in Settings (applied instantly):
+
 | Setting | Options |
 |---|---|
 | Device name | what others see |
-| Download folder | where files arrive |
-| Who can send to me | everyone on the network · paired devices only · nobody |
-| Auto-accept | from my paired devices · never |
-| Server | address (e.g. `https://share.example.com`), on or off |
-| LocalSend compatibility | on (default) or off |
+| Receive folder | where files arrive (default `~/Downloads/Tossbox`) |
+| Who can send to me | everyone on the network · favorite devices only · nobody |
+| Auto-accept | from favorite devices · from a device marked "always accept" · never |
+| PIN | ask senders for a PIN (optional) |
+| LocalSend compatibility | on (default) or off; port (default `53317`) |
+| Appearance | automatic (follows the system), light or dark |
 | Icon theme | blue, orange, green, purple, pink, graphite, light, monochrome or automatic |
+| Language | Portuguese (default) or English |
+| Open at login | off by default |
+| Server | address (e.g. `https://share.example.com`), on or off (**coming in alpha 0.2**) |
 
-Example configuration file (`~/.config/tossbox/tossbox.toml`):
+In alpha 0.1, **favorites** are the devices you mark in the main window (click a device → **Favorite**). Once
+pairing arrives (alpha 0.2), paired devices count as favorites. To count as a favorite, a device must prove its
+identity (certificate checked on connection).
+
+Example configuration file (`~/.config/tossbox/tossbox.toml`, written by the app):
 
 ```toml
 [device]
-name = "Maria's laptop"
+name = "Notebook da Maria"
+type = "desktop"          # "desktop" | "mobile" | "server" | "headless" | "web"
+model = "Linux"
 
 [receive]
 folder = "~/Downloads/Tossbox"
-who_can_send = "paired"   # "everyone" | "paired" | "nobody"
-auto_accept = true
+who_can_send = "paired"   # "everyone" | "paired" (favorites) | "nobody"
+auto_accept = true        # auto-accept from favorites
+pin = ""                  # empty = no PIN
 
-[server]
-enabled = true
+[network]
+localsend = true
+port = 53317
+
+[interface]
+appearance = "auto"       # "auto" | "light" | "dark"
+icon_theme = "auto"
+language = "pt-BR"        # "pt-BR" | "en"
+autostart = false
+
+[server]                  # alpha 0.2
+enabled = false
 address = "https://share.example.com"
 ```
+
+## How the app is built (alpha 0.1)
+
+- **`tossboxd`**, the Go core (static binary, standard library only), does discovery, sending and receiving,
+  and keeps the history and favorite devices. Each way of sending is a pluggable "route": the local network
+  today, the server in alpha 0.2.
+- The **interface** (Python 3 + PyQt5) talks to the core through a local API on a unix socket
+  (`$XDG_RUNTIME_DIR/tossbox/control.sock`), protected by a random token, and receives events in real time.
+  The alpha 0.3 web app will use the same API through the server.
+- If the interface closes, the core keeps running until you choose **Quit** in the tray.
 
 ## The server
 
