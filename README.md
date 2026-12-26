@@ -22,7 +22,7 @@
 ---
 
 > **🎉 Alpha 0.1 disponível!** App para Linux que envia e recebe na rede local, compatível com o LocalSend.
-> Baixe em [Releases](https://github.com/tossbox-app/tossbox/releases/latest) e veja como [instalar](#instalar).
+> Baixe em [Releases](https://github.com/tossbox-app/tossbox/releases) e veja como [instalar](#instalar).
 > É uma versão de testes: o servidor (0.2) e o app web (0.3) vêm a seguir.
 
 <p align="center">
