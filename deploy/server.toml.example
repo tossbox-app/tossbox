@@ -1,0 +1,33 @@
+# /etc/tossbox/server.toml: configuração do tossbox-server.
+# Troque share.example.com pelo seu domínio. Depois: sudo systemctl restart tossbox-server
+
+[server]
+# "proxy": atrás de um proxy reverso que já cuida do HTTPS (Nginx Proxy Manager,
+#          Caddy, Nginx...). O servidor fala HTTP simples em "listen".
+# "autocert": o próprio servidor pega o certificado no Let's Encrypt (portas 80 e 443).
+# "plain": HTTP simples, sem proxy (só para testes na rede local).
+mode = "proxy"
+listen = "127.0.0.1:8080"
+# Endereço que os aparelhos usam (o do proxy, com https).
+public_url = "https://share.example.com"
+# Só destes endereços o servidor acredita em X-Forwarded-For/Proto.
+trusted_proxies = ["127.0.0.1"]
+data_dir = "/var/lib/tossbox"
+# false: só entra quem tem convite (sudo tossbox-server invite) ou pareia com
+# um aparelho que já entrou.
+open_registration = false
+
+[autocert]
+# Só no modo "autocert".
+domain = "share.example.com"
+email = ""
+staging = false
+cache_dir = "/var/lib/tossbox/acme"
+
+[turn]
+# O mesmo segredo de static-auth-secret no coturn (TURN REST API).
+# Gere com: openssl rand -hex 32
+secret = ""
+urls = ["stun:share.example.com:3478", "turn:share.example.com:3478?transport=udp", "turn:share.example.com:3478?transport=tcp"]
+# Validade das credenciais, em segundos.
+ttl = 3600

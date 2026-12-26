@@ -78,8 +78,11 @@ sequenceDiagram
 ## Pareamento e identidade
 
 - Cada aparelho cria um **par de chaves Ed25519** na primeira execução: é a identidade dele.
-- **Parear** é trocar essas chaves uma única vez, por **código de 6 dígitos** ou **QR**, na rede local ou pelo
-  servidor. O QR também leva o endereço do servidor, para configurar o celular de uma vez.
+- **Parear** é trocar essas chaves uma única vez, por **código de 6 dígitos** ou **QR**, pelo servidor. O QR
+  também leva o endereço do servidor, para configurar o celular de uma vez. A chave fica guardada no aparelho
+  (`~/.config/tossbox/paired.json`): se o servidor mostrar outra chave depois, a ligação é recusada.
+- Para entrar no servidor, o primeiro aparelho usa um **convite** (`sudo tossbox-server invite`); os outros
+  entram ao parear com um aparelho que já entrou.
 - Nas ligações pelo servidor, cada lado **assina** a impressão digital da sua conexão WebRTC com a sua chave.
   O outro lado confere a assinatura com a chave pareada. Assim, nem o servidor nem alguém no meio do
   caminho consegue se passar por um dos aparelhos ou ler os dados.
@@ -141,31 +144,30 @@ enabled = false
 address = "https://share.exemplo.com"
 ```
 
-## Como o app é montado (alpha 0.1)
+## Como o app é montado (alpha 0.2)
 
-- **`tossboxd`**, o núcleo em Go (binário estático, só biblioteca padrão), faz a descoberta, os envios e os
-  recebimentos, guarda o histórico e os aparelhos favoritos. Cada caminho de envio é uma "rota" plugável: a
-  rede local hoje, o servidor na alpha 0.2.
+- **`tossboxd`**, o núcleo em Go (binário estático), faz a descoberta, os envios e os recebimentos, guarda o
+  histórico e os aparelhos favoritos e pareados. Cada caminho de envio é uma "rota": a rede local (LocalSend)
+  e o servidor (WebRTC com [Pion](https://github.com/pion/webrtc)). Um aparelho pareado que está na rede local
+  vai pela rede local; se não estiver, ou se não responder lá, vai pelo servidor.
 - A **interface** (Python 3 + PyQt5) conversa com o núcleo por uma API local num soquete unix
   (`$XDG_RUNTIME_DIR/tossbox/control.sock`), protegida por um token aleatório, e recebe os eventos em tempo
-  real. O app web da alpha 0.3 vai usar a mesma API pelo servidor.
+  real. Cada transferência mostra por onde foi: rede local, servidor direto ou servidor retransmitido.
 - Se a interface fechar, o núcleo segue no ar até você escolher **Sair** na bandeja.
+- O protocolo pelo servidor (sinalização e canal de dados) está em
+  [PROTOCOLO-SERVIDOR.md](PROTOCOLO-SERVIDOR.md).
 
 ## O servidor
 
-- **Requisitos:** Linux com Docker, **512 MB de RAM, 1 vCPU e alguns GB de disco**; IPv4 público; um nome com
-  HTTPS (o certificado é obtido sozinho, via Let's Encrypt).
-- **Portas:** `443/tcp` (site, app web e sinalização), `3478/udp+tcp` (STUN/TURN) e uma faixa UDP para o
-  repasse (ex.: `49160-49200`).
-- **O que mais pesa é a banda**, e só quando o repasse é usado; memória e processador quase não são usados.
-- Um comando para subir (prévia, sujeita a mudança):
-
-```bash
-docker run -d --name tossbox-server --restart unless-stopped \
-  -p 443:443 -p 3478:3478 -p 3478:3478/udp -p 49160-49200:49160-49200/udp \
-  -v tossbox-data:/data -e TOSSBOX_DOMAIN=share.exemplo.com \
-  ghcr.io/tossbox-app/tossbox-server
-```
+- **`tossbox-server`**: binário Go estático, com **systemd** (sem Docker), mais o **coturn** do Ubuntu para o
+  repasse. Cabe numa VM de **256 MB de RAM e 1 vCPU**: parado, o servidor usa perto de 7 MB e o coturn perto
+  de 17 MB; num repasse de 50 MB ficaram em 9 MB e 18 MB.
+- **Dois jeitos de publicar:** atrás de um **proxy reverso** que já tem HTTPS (Nginx Proxy Manager, Caddy,
+  Nginx, com WebSocket ligado) ou com **certificado automático** do Let's Encrypt no próprio servidor.
+- **Portas:** `443/tcp` (pelo proxy ou direto), `3478/udp+tcp` (STUN/TURN, sem passar pelo proxy) e uma faixa
+  UDP para o repasse (ex.: `49160-49200`).
+- **O que mais pesa é a banda**, e só quando o repasse é usado.
+- Instalação, os dois modos e o Docker opcional: [deploy/README.md](../deploy/README.md).
 
 ## Escolhas técnicas (iniciais)
 

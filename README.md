@@ -72,7 +72,7 @@ Os detalhes estão em [Como funciona](docs/COMO-FUNCIONA.md).
 | Parte | O que faz |
 |---|---|
 | **App Tossbox** (cliente) | Envia e recebe. Linux primeiro; depois Windows e macOS. |
-| **Servidor Tossbox** | Opcional e auto-hospedado: apresenta os aparelhos fora da rede local, faz o repasse de reserva e entrega o app web. Roda em um servidor pequeno (512 MB de RAM e 1 vCPU bastam) com um único contêiner. |
+| **Servidor Tossbox** | Opcional e auto-hospedado: apresenta os aparelhos fora da rede local, faz o repasse de reserva e entrega o app web. Um binário com systemd mais o coturn; cabe numa VM de 256 MB de RAM e 1 vCPU ([deploy/](deploy/README.md)). |
 | **App web** | Servido pelo seu servidor: funciona no navegador de qualquer celular ou computador e pode ser instalado na tela inicial, sem loja de apps. |
 
 ## Destaques
@@ -91,11 +91,23 @@ Os detalhes estão em [Como funciona](docs/COMO-FUNCIONA.md).
 
 | Versão | Conteúdo |
 |---|---|
-| **alpha 0.1** | App para Linux: enviar e receber na rede local, compatível com o LocalSend, com bandeja e ajustes |
-| alpha 0.2 | Servidor auto-hospedado, pareamento e troca automática para fora da rede |
+| alpha 0.1 | App para Linux: enviar e receber na rede local, compatível com o LocalSend, com bandeja e ajustes |
+| **alpha 0.2** | Servidor auto-hospedado, pareamento e troca automática para fora da rede |
 | alpha 0.3 | App web instalável (celulares e computadores sem o app) |
 | beta | Windows e macOS, pacotes (.deb, Flatpak, AppImage) e imagem Docker do servidor |
 | 1.0 | Estável, com auditoria de segurança do protocolo |
+
+## A alpha 0.2 (em desenvolvimento)
+
+- **Servidor próprio** ([deploy/](deploy/README.md)): `tossbox-server` com systemd e coturn, atrás de um proxy
+  reverso (como o Nginx Proxy Manager) ou com certificado automático
+- **Pareamento** por código de 6 dígitos ou QR, em **Ajustes → Servidor Tossbox**; o primeiro aparelho entra
+  com um convite (`sudo tossbox-server invite`)
+- **Troca automática:** um aparelho pareado vai pela rede local quando está por perto e pelo servidor quando
+  não está, direto (WebRTC) ou retransmitido pelo TURN, sempre cifrado; a transferência mostra o caminho
+- Arquivos pela metade continuam de onde pararam, nas duas rotas
+- Para o Pomar OS e outros sistemas: `tossbox --send`, `tossbox --receiving on|off` e instalação em
+  `/opt/tossbox`
 
 ## A alpha 0.1
 
@@ -110,7 +122,6 @@ O que já funciona (Linux):
 - Conversar com os apps oficiais do LocalSend nos dois sentidos (testado com o LocalSend 1.19)
 - Ajustes aplicados na hora: nome, pasta, quem pode enviar (todos na rede, só favoritos, ninguém), aceitar
   sozinho dos favoritos, PIN, tema claro/escuro, ícone, idioma (português ou inglês), abrir ao entrar na sessão
-- A seção **Servidor** já aparece nos ajustes, desligada, para a alpha 0.2
 
 <details>
 <summary>Mais imagens</summary>

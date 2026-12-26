@@ -47,6 +47,25 @@ class FakeClient:
     def clear_history(self):
         self.calls.append(("clear",))
 
+    def server_join(self, address, invite=""):
+        self.calls.append(("join", address, invite))
+        self.cfg["server"] = {"enabled": True, "address": address}
+        return {}
+
+    def pair_create(self):
+        import time
+        return {"code": "123456", "expires": time.time() + 600, "link": "https://share.example.com/#pair=123456",
+                "qr": ["1" * 21] + ["1" + "0" * 19 + "1"] * 19 + ["1" * 21]}
+
+    def pair_claim(self, code):
+        from tossbox.api import ApiError
+        if code != "654321":
+            raise ApiError(409, "código desconhecido ou vencido", "bad_code")
+        return {"id": "ab", "name": "Celular do João"}
+
+    def unpair(self, pid):
+        self.calls.append(("unpair", pid))
+
 
 DEVICES = [
     {"fingerprint": "A" * 64, "alias": "Celular do João", "device_type": "mobile", "device_model": "Android", "favorite": True},
@@ -357,6 +376,85 @@ class TestPomarIntegration(ThemedTest):
         handle_message(Ctl(), "show")
         handle_message(Ctl(), "send {quebrado")
         self.assertEqual(calls, [("send", ["/a", "/b c"]), ("show",)])
+
+
+class TestServerUI(ThemedTest):
+    """Seção Servidor dos Ajustes, pareamento e rótulos de rota (alpha 0.2)."""
+
+    def test_route_labels(self):
+        from tossbox.model import device_subtitle, transfer_detail
+        self.assertIn("pelo servidor", device_subtitle({"device_type": "mobile", "route": "server"}))
+        t = {"state": "running", "total": 1000, "bytes": 500, "path": "relay"}
+        self.assertIn("retransmitido", transfer_detail(t))
+        t["path"] = "lan"
+        self.assertNotIn("rede local", transfer_detail(t))
+        self.assertIn("direto", transfer_detail({"state": "done", "total": 10, "files": 1, "path": "direct"}))
+
+    def test_settings_server_section(self):
+        from tossbox.dialogs.settings import SettingsDialog
+        client = FakeClient()
+        state = AppState()
+        state.config = client.cfg
+        state.status = {"fingerprint": "F" * 64}
+
+        def check(dark):
+            dlg = SettingsDialog(client, state)
+            dlg.show()
+            app.processEvents()
+            self.assertFalse(dlg.invite_row.isVisible())
+            dlg.srv_on.setChecked(True)  # sem endereço: não liga
+            self.assertFalse(dlg.srv_on.isChecked())
+            dlg.srv_addr.setText("https://share.example.com")
+            dlg.invite.setText("ABCD-EFGH")
+            dlg._join()
+            self.assertIn(("join", "https://share.example.com", "ABCD-EFGH"), client.calls)
+            dlg.refresh_server({"state": "connected", "member": False})
+            self.assertTrue(dlg.invite_row.isVisible())
+            self.assertFalse(dlg.show_code.isEnabled())
+            self.assertTrue(dlg.enter_code.isEnabled())
+            dlg.refresh_server({"state": "connected", "member": True,
+                                "paired": [{"id": "ab", "name": "Celular do João", "online": True}]})
+            self.assertFalse(dlg.invite_row.isVisible())
+            self.assertTrue(dlg.show_code.isEnabled())
+            dlg.grab()
+            dlg._unpair("ab")
+            self.assertIn(("unpair", "ab"), client.calls)
+            dlg.close()
+            client.cfg["server"] = {"enabled": False, "address": ""}
+        self.for_each_theme(check)
+
+    def test_pair_dialogs(self):
+        from tossbox.dialogs.pair import EnterCodeDialog, ShowCodeDialog
+        client = FakeClient()
+
+        def check(dark):
+            dlg = ShowCodeDialog(client)
+            dlg.load()
+            self.assertEqual(dlg.code.text(), "123 456")
+            self.assertEqual(len(dlg.qr.rows), 21)
+            self.assertIn("Vale por mais", dlg.info.text())
+            dlg.show()
+            app.processEvents()
+            dlg.grab()
+            dlg.paired({"name": "Celular do João"})
+            self.assertIn("Celular do João", dlg.info.text())
+            dlg.close()
+
+            e = EnterCodeDialog(client)
+            got = []
+            e.done.connect(got.append)
+            e.edit.setText("12")
+            e.claim()
+            self.assertIn("6 números", e.info.text())
+            e.edit.setText("111 111")
+            e.claim()
+            self.assertEqual(e.info.text(), "Código errado ou vencido.")
+            e.edit.setText("654 321")
+            e.claim()
+            self.assertEqual(got[0]["name"], "Celular do João")
+            e.grab()
+            e.close()
+        self.for_each_theme(check)
 
 
 class TestAutostart(unittest.TestCase):

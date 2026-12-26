@@ -40,9 +40,10 @@ class _UnixConnection(http.client.HTTPConnection):
 
 
 class ApiError(Exception):
-    def __init__(self, status, message):
+    def __init__(self, status, message, code=""):
         super().__init__(message)
         self.status = status
+        self.code = code  # código do servidor Tossbox (bad_code, too_many…), quando houver
         self.message = message
 
 
@@ -80,7 +81,8 @@ class ControlClient:
             payload = json.loads(raw) if raw else None
             if resp.status >= 400:
                 msg = (payload or {}).get("error") if isinstance(payload, dict) else None
-                raise ApiError(resp.status, msg or ("HTTP %d" % resp.status))
+                code = (payload or {}).get("code", "") if isinstance(payload, dict) else ""
+                raise ApiError(resp.status, msg or ("HTTP %d" % resp.status), code)
             return payload
         finally:
             conn.close()

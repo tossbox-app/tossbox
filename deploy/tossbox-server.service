@@ -1,0 +1,47 @@
+# Tossbox server: signaling, pairing and TURN credentials.
+# Instalado por deploy/install.sh em /etc/systemd/system/tossbox-server.service.
+[Unit]
+Description=Servidor Tossbox (sinalização e pareamento)
+Documentation=https://github.com/tossbox-app/tossbox/tree/main/deploy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=tossbox
+Group=tossbox
+ExecStart=/usr/local/bin/tossbox-server -config /etc/tossbox/server.toml
+Restart=on-failure
+RestartSec=3
+# Pouca memória: o Go devolve memória cedo e o systemd põe um teto.
+Environment=GOMEMLIMIT=40MiB
+Environment=GOGC=50
+MemoryMax=96M
+LimitNOFILE=8192
+# Portas 80/443 sem rodar como root.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+StateDirectory=tossbox
+StateDirectoryMode=0750
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

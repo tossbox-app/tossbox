@@ -128,6 +128,10 @@ func pairThroughServer(t *testing.T, srv *server.Server, url string, a, b *insta
 	a.waitServer(t, func(s core.ServerStatus) bool { return s.State == "connected" && s.Member })
 	b.do("POST", "/v1/server/join", map[string]string{"address": url}, nil)
 	b.waitServer(t, func(s core.ServerStatus) bool { return s.State == "connected" })
+	// Joining again with the same address (now with an invite) must
+	// reconnect, not leave the route stopped.
+	b.do("POST", "/v1/server/join", map[string]string{"address": url, "invite": "XXXX-XXXX"}, nil)
+	b.waitServer(t, func(s core.ServerStatus) bool { return s.State == "connected" })
 
 	// b is not a member yet: it cannot show a code, but it can claim one.
 	if code := b.do("POST", "/v1/pair/create", nil, nil); code == 200 {

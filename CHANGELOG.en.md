@@ -4,6 +4,22 @@
 
 ## In development
 
+### Server route (alpha 0.2)
+- **`tossbox-server`**, an optional self-hosted server: a static Go binary with systemd (no Docker), WebSocket
+  signaling, devices identified by Ed25519 keys, invites (`sudo tossbox-server invite`), pairing with a 6-digit
+  code or QR, and short-lived TURN credentials for coturn. Modes behind a reverse proxy (trusts
+  `X-Forwarded-For` only from the configured proxies) and with an automatic Let's Encrypt certificate.
+  Installation and both modes in [deploy/](deploy/README.en.md).
+- **"Server" route in the app:** WebRTC (Pion) with each side's DTLS fingerprint signed by the device key and
+  checked against the key stored at pairing. Local network first; a paired device that is not on the network
+  (or does not answer there) goes through the server, direct or relayed. Interrupted sends resume where they
+  stopped. Protocol in [PROTOCOLO-SERVIDOR.md](docs/PROTOCOLO-SERVIDOR.md).
+- **Interface:** a **Tossbox server** section in Settings (address, invite, status, paired devices), windows to
+  show the code with a QR and to enter a code, and each transfer's path (local network, server direct, server
+  relayed).
+- Local API: `/v1/server`, `/v1/server/join`, `/v1/pair/create`, `/v1/pair/claim`, `DELETE /v1/paired/{id}`.
+
+### Other changes
 - **Resume partial files** between two Tossbox devices: if the connection drops, sending continues where it
   stopped, in the same session or in a new send of the same file, with a SHA-256 check at the end. With
   LocalSend everything works as before (compatible extension, see

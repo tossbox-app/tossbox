@@ -218,7 +218,14 @@ func NewInvite(dataDir string, ttl time.Duration) (string, error) {
 		return "", err
 	}
 	exp := time.Now().Add(ttl).UTC().Format(time.RFC3339)
-	return string(code), os.WriteFile(filepath.Join(dir, string(code)), []byte(exp+"\n"), 0o600)
+	file := filepath.Join(dir, string(code))
+	if err := os.WriteFile(file, []byte(exp+"\n"), 0o600); err != nil {
+		return "", err
+	}
+	// "sudo tossbox-server invite": the file must belong to the service
+	// user that owns the data folder, or the server cannot read it.
+	matchOwner(dataDir, dir, file)
+	return string(code), nil
 }
 
 func normalizeInvite(code string) string {

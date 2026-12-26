@@ -4,6 +4,22 @@
 
 ## Em desenvolvimento
 
+### Rota pelo servidor (alpha 0.2)
+- **`tossbox-server`**, servidor opcional e auto-hospedado: binário Go estático com systemd (sem Docker),
+  sinalização por WebSocket, aparelhos identificados por chave Ed25519, convites
+  (`sudo tossbox-server invite`), pareamento por código de 6 dígitos ou QR e credenciais TURN de curta duração
+  para o coturn. Modos atrás de proxy reverso (confia em `X-Forwarded-For` só dos proxies configurados) e com
+  certificado automático do Let's Encrypt. Instalação e os dois modos em [deploy/](deploy/README.md).
+- **Rota "servidor" no app:** WebRTC (Pion) com a impressão DTLS de cada lado assinada pela chave do aparelho
+  e conferida com a chave guardada no pareamento. Rede local primeiro; um aparelho pareado fora da rede (ou que
+  não responde nela) vai pelo servidor, direto ou retransmitido. Envios interrompidos continuam de onde
+  pararam. Protocolo em [PROTOCOLO-SERVIDOR.md](docs/PROTOCOLO-SERVIDOR.md).
+- **Interface:** seção **Servidor Tossbox** nos Ajustes (endereço, convite, situação, aparelhos pareados),
+  janelas para mostrar o código com QR e para digitar o código, e o caminho de cada transferência (rede local,
+  servidor direto, servidor retransmitido).
+- API local: `/v1/server`, `/v1/server/join`, `/v1/pair/create`, `/v1/pair/claim`, `DELETE /v1/paired/{id}`.
+
+### Outras mudanças
 - **Retomar arquivos pela metade** entre dois Tossbox: se a conexão cai, o envio continua de onde parou, na
   mesma sessão ou num novo envio do mesmo arquivo, com conferência do SHA-256 no fim. Com o LocalSend tudo
   segue como antes (extensão compatível, veja [PROTOCOLO-LOCALSEND.md](docs/PROTOCOLO-LOCALSEND.md)).

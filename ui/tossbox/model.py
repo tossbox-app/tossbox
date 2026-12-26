@@ -74,9 +74,16 @@ def avatar_colors(fingerprint):
 def device_subtitle(device):
     model = (device.get("device_model") or "").strip()
     kind = tr("device.type." + (device.get("device_type") or "desktop"))
+    if device.get("route") == "server":
+        return "%s · %s" % (kind, tr("route.via_server"))
     if model and model.lower() not in kind.lower():
         return "%s · %s" % (kind, model)
     return kind
+
+
+def route_label(path):
+    """Por onde a transferência vai: rede local, servidor direto ou retransmitido."""
+    return {"lan": tr("route.lan"), "direct": tr("route.direct"), "relay": tr("route.relay")}.get(path or "", "")
 
 
 RING0 = 96
@@ -195,14 +202,19 @@ def friendly_error(err):
 
 
 def transfer_detail(t):
-    """Linha secundária: "12,4 MB de 40 MB · foto.jpg"."""
+    """Linha secundária: "12,4 MB de 40 MB · foto.jpg · pelo servidor (direto)"."""
+    route = route_label(t.get("path")) if t.get("path") != "lan" else ""
+    s = ""
     if t.get("state") in ("running",) and t.get("total"):
         s = tr("tr.progress", done=format_size(t.get("bytes")), total=format_size(t.get("total")))
         cur = os.path.basename(t.get("current") or "")
-        return "%s · %s" % (s, elide_middle(cur, 36)) if cur else s
-    if t.get("state") == "done" and t.get("total"):
-        return "%s · %s" % (count_files(t.get("files_done") or t.get("files") or 0), format_size(t.get("total")))
-    return ""
+        if cur:
+            s = "%s · %s" % (s, elide_middle(cur, 30))
+    elif t.get("state") == "done" and t.get("total"):
+        s = "%s · %s" % (count_files(t.get("files_done") or t.get("files") or 0), format_size(t.get("total")))
+    if route:
+        return "%s · %s" % (s, route) if s else route
+    return s
 
 
 def transfer_fraction(t):
@@ -267,6 +279,7 @@ class AppState:
         self.requests = {}
         self.scanning = False
         self.connected = False
+        self.server = {}
 
     def apply(self, typ, data):
         """Aplica um evento. Retorna True se algo mudou."""
@@ -289,6 +302,8 @@ class AppState:
                 self.requests.pop(data.get("id"), None)
         elif typ == "scanning":
             self.scanning = bool(data)
+        elif typ == "server":
+            self.server = data or {}
         else:
             return False
         return True

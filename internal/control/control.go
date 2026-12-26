@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/tossbox-app/tossbox/internal/core"
+	"github.com/tossbox-app/tossbox/internal/remote"
 )
 
 // RuntimeDir is $TOSSBOX_RUNTIME_DIR or $XDG_RUNTIME_DIR/tossbox.
@@ -148,6 +149,19 @@ func writeErr(w http.ResponseWriter, code int, msg string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
+}
+
+// writeRemoteErr keeps the server's error code (bad_code, too_many,
+// not_member...) so the interface can show it in its own language.
+func writeRemoteErr(w http.ResponseWriter, code int, err error) {
+	body := map[string]string{"error": err.Error()}
+	var re *remote.Error
+	if errors.As(err, &re) {
+		body["code"] = re.Code
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(body)
 }
 
 func readJSON(r *http.Request, v any) error {
@@ -366,7 +380,7 @@ func (s *Server) pairCreate(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	pc, err := s.Core.PairCreate(ctx)
 	if err != nil {
-		writeErr(w, http.StatusConflict, err.Error())
+		writeRemoteErr(w, http.StatusConflict, err)
 		return
 	}
 	writeJSON(w, pc)
@@ -384,7 +398,7 @@ func (s *Server) pairClaim(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	p, err := s.Core.PairClaim(ctx, body.Code)
 	if err != nil {
-		writeErr(w, http.StatusConflict, err.Error())
+		writeRemoteErr(w, http.StatusConflict, err)
 		return
 	}
 	writeJSON(w, p)

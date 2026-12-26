@@ -249,28 +249,58 @@ class SettingsDialog(BaseDialog):
         card.lay.addWidget(Row(tr("set.port"), self.port))
         c.addWidget(card)
 
-        # Servidor (em breve)
-        head = QHBoxLayout()
-        head.setContentsMargins(0, 0, 0, 0)
-        head.addWidget(section(tr("set.server")))
-        soon = Label(tr("set.soon"), 11, QFont.DemiBold, role="accent")
-        soon.setContentsMargins(0, 10, 0, 0)
-        head.addWidget(soon)
-        head.addStretch(1)
-        c.addLayout(head)
+        # Servidor Tossbox (aparelhos em redes diferentes)
+        c.addWidget(section(tr("set.server")))
         card = Card()
-        srv_on = Switch()
-        srv_on.setChecked(bool(cfg["server"]["enabled"]))
-        srv_on.setEnabled(False)
-        card.lay.addWidget(Row(tr("set.server_on"), srv_on, tr("set.server_hint")))
+        self.srv_on = Switch()
+        self.srv_on.setChecked(bool(cfg["server"]["enabled"]))
+        self.srv_on.toggled.connect(self._server_toggled)
+        card.lay.addWidget(Row(tr("set.server_on"), self.srv_on, tr("set.server_hint")))
         card.lay.addWidget(Separator())
-        addr = QLineEdit(cfg["server"]["address"])
-        addr.setPlaceholderText("https://share.example.com")
-        addr.setMinimumWidth(230)
-        addr.setFont(theme.font(13))
-        addr.setEnabled(False)
-        card.lay.addWidget(Row(tr("set.server_address"), addr))
+        self.srv_addr = QLineEdit(cfg["server"]["address"])
+        self.srv_addr.setPlaceholderText("https://share.example.com")
+        self.srv_addr.setMinimumWidth(230)
+        self.srv_addr.setFont(theme.font(13))
+        self.srv_addr.editingFinished.connect(self._save_server_address)
+        card.lay.addWidget(Row(tr("set.server_address"), self.srv_addr))
+        card.lay.addWidget(Separator())
+        self.srv_state = Label("", 12, role="secondary", wrap=True)
+        card.lay.addWidget(Row(tr("srv.state"), self.srv_state))
+        # convite: só enquanto este aparelho não é membro
+        self.invite_box = QWidget()
+        il = QHBoxLayout(self.invite_box)
+        il.setContentsMargins(0, 0, 0, 0)
+        il.setSpacing(8)
+        self.invite = QLineEdit()
+        self.invite.setPlaceholderText("ABCD-EFGH")
+        self.invite.setFixedWidth(130)
+        self.invite.setFont(theme.font(13))
+        join = Button(tr("srv.join"), "secondary")
+        join.clicked.connect(self._join)
+        self.invite.returnPressed.connect(self._join)
+        il.addWidget(self.invite)
+        il.addWidget(join)
+        self.invite_row = Row(tr("srv.invite"), self.invite_box, tr("srv.invite_hint"))
+        card.lay.addWidget(self.invite_row)
+        card.lay.addWidget(Separator())
+        pair_box = QWidget()
+        pl2 = QHBoxLayout(pair_box)
+        pl2.setContentsMargins(0, 0, 0, 0)
+        pl2.setSpacing(8)
+        self.show_code = Button(tr("srv.show_code"), "secondary")
+        self.show_code.clicked.connect(self._show_code)
+        self.enter_code = Button(tr("srv.enter_code"), "secondary")
+        self.enter_code.clicked.connect(self._enter_code)
+        pl2.addWidget(self.show_code)
+        pl2.addWidget(self.enter_code)
+        card.lay.addWidget(Row(tr("srv.pair"), pair_box, tr("srv.pair_hint")))
         c.addWidget(card)
+        c.addWidget(section(tr("srv.paired")))
+        self.paired_card = Card()
+        c.addWidget(self.paired_card)
+        self.code_dlg = None
+        self.server = {}
+        self.refresh_server(state.server or {})
         c.addStretch(1)
 
         self.scroll = OpaqueScroll(content)
@@ -283,6 +313,105 @@ class SettingsDialog(BaseDialog):
         row.insertWidget(0, about)
         self.resize(600, 680)
         self._loading = False
+
+    # servidor
+    def refresh_server(self, st=None):
+        if st is not None:
+            self.server = st or {}
+        st = self.server
+        enabled = bool(self.cfg["server"]["enabled"])
+        state = st.get("state") or "off"
+        connected = enabled and state == "connected"
+        member = bool(st.get("member"))
+        if not enabled:
+            text = tr("srv.off")
+        elif state == "connected":
+            text = tr("srv.connected_member") if member else tr("srv.connected_guest")
+        elif state == "connecting":
+            text = tr("srv.connecting")
+        else:
+            text = tr("srv.disconnected")
+        err = st.get("error") or ""
+        if err and not (connected and member):
+            text += " · " + err
+        self.srv_state.setText(text)
+        self.invite_row.setVisible(enabled and not member)
+        self.show_code.setEnabled(connected and member)
+        self.enter_code.setEnabled(connected)
+        self._fill_paired(st.get("paired") or [])
+
+    def _fill_paired(self, peers):
+        lay = self.paired_card.lay
+        while lay.count():
+            it = lay.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        if not peers:
+            lay.addWidget(Label(tr("srv.paired_empty"), 12, role="secondary", wrap=True))
+            return
+        for i, p in enumerate(peers):
+            if i:
+                lay.addWidget(Separator())
+            remove = Button(tr("set.remove"), "plain")
+            remove.clicked.connect(lambda _=False, pid=p.get("id"): self._unpair(pid))
+            hint = tr("srv.online") if p.get("online") else tr("srv.offline")
+            lay.addWidget(Row(p.get("name") or "?", remove, hint))
+
+    def _unpair(self, pid):
+        try:
+            self.client.unpair(pid)
+        except Exception as e:  # noqa: BLE001
+            self._flash(tr("set.error", error=getattr(e, "message", None) or e), error=True)
+
+    def _server_toggled(self, on):
+        addr = self.srv_addr.text().strip()
+        if on and not addr:
+            self.srv_addr.setFocus()
+            self._flash(tr("srv.need_address"), error=True)
+            self.srv_on.blockSignals(True)
+            self.srv_on.setChecked(False)
+            self.srv_on.blockSignals(False)
+            return
+        self._save({"server": {"enabled": on, "address": addr}})
+        self.refresh_server()
+
+    def _save_server_address(self):
+        addr = self.srv_addr.text().strip()
+        if addr != self.cfg["server"]["address"]:
+            if not self._save({"server": {"address": addr}}):
+                self.srv_addr.setText(self.cfg["server"]["address"])
+            self.refresh_server()
+
+    def _join(self):
+        addr = self.srv_addr.text().strip()
+        if not addr:
+            self._flash(tr("srv.need_address"), error=True)
+            return
+        try:
+            self.client.server_join(addr, self.invite.text().strip())
+            self.cfg = self.client.config()
+            self.state.config = self.cfg
+            self.srv_on.blockSignals(True)
+            self.srv_on.setChecked(True)
+            self.srv_on.blockSignals(False)
+            self.invite.clear()
+            self._flash(tr("srv.joining"))
+        except Exception as e:  # noqa: BLE001
+            self._flash(tr("set.error", error=getattr(e, "message", None) or e), error=True)
+
+    def _show_code(self):
+        from .pair import ShowCodeDialog
+        self.code_dlg = ShowCodeDialog(self.client, self)
+        self.code_dlg.finished.connect(lambda _=0: setattr(self, "code_dlg", None))
+        self.code_dlg.show()
+
+    def _enter_code(self):
+        from .pair import EnterCodeDialog
+        EnterCodeDialog(self.client, self).exec_()
+
+    def paired(self, peer):
+        if self.code_dlg is not None:
+            self.code_dlg.paired(peer)
 
     def _about(self):
         from .about import AboutDialog

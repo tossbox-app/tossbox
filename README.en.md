@@ -74,7 +74,7 @@ Details in [How it works](docs/HOW-IT-WORKS.en.md).
 | Part | What it does |
 |---|---|
 | **Tossbox app** (client) | Sends and receives. Linux first; then Windows and macOS. |
-| **Tossbox server** | Optional and self-hosted: introduces devices outside the local network, provides the fallback relay and serves the web app. Runs on a small server (512 MB RAM and 1 vCPU are enough) as a single container. |
+| **Tossbox server** | Optional and self-hosted: introduces devices outside the local network, provides the fallback relay and serves the web app. One binary with systemd plus coturn; fits a 256 MB RAM, 1 vCPU VM ([deploy/](deploy/README.en.md)). |
 | **Web app** | Served by your server: works in any phone or computer browser and can be installed to the home screen, no app store needed. |
 
 ## Highlights
@@ -93,11 +93,22 @@ Details in [How it works](docs/HOW-IT-WORKS.en.md).
 
 | Version | Contents |
 |---|---|
-| **alpha 0.1** | Linux app: send and receive on the local network, LocalSend compatible, tray and settings |
-| alpha 0.2 | Self-hosted server, pairing and automatic switching outside the local network |
+| alpha 0.1 | Linux app: send and receive on the local network, LocalSend compatible, tray and settings |
+| **alpha 0.2** | Self-hosted server, pairing and automatic switching outside the local network |
 | alpha 0.3 | Installable web app (phones and computers without the app) |
 | beta | Windows and macOS, packages (.deb, Flatpak, AppImage) and a Docker image for the server |
 | 1.0 | Stable, with a security audit of the protocol |
+
+## Alpha 0.2 (in development)
+
+- **Your own server** ([deploy/](deploy/README.en.md)): `tossbox-server` with systemd and coturn, behind a
+  reverse proxy (such as Nginx Proxy Manager) or with an automatic certificate
+- **Pairing** with a 6-digit code or QR, in **Settings → Tossbox server**; the first device joins with an
+  invite (`sudo tossbox-server invite`)
+- **Automatic switching:** a paired device goes over the local network when it is nearby and through the
+  server when it is not, direct (WebRTC) or relayed by TURN, always encrypted; each transfer shows its path
+- Half-sent files resume where they stopped, on both routes
+- For Pomar OS and other systems: `tossbox --send`, `tossbox --receiving on|off` and an `/opt/tossbox` install
 
 ## Alpha 0.1
 
@@ -112,7 +123,6 @@ What already works (Linux):
 - Talking to the official LocalSend apps in both directions (tested with LocalSend 1.19)
 - Settings applied instantly: name, folder, who can send (everyone, favorites only, nobody), auto-accept from
   favorites, PIN, light/dark theme, icon, language (Portuguese or English), open at login
-- The **Server** section is already in Settings, switched off, for alpha 0.2
 
 <details>
 <summary>More screenshots</summary>

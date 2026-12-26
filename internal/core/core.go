@@ -208,7 +208,12 @@ func (c *Core) JoinServer(address, invite string) error {
 	n.Server.Address = strings.TrimRight(strings.TrimSpace(address), "/")
 	c.server.setInvite(invite)
 	c.server.Stop()
-	return c.UpdateConfig(n)
+	if err := c.UpdateConfig(n); err != nil {
+		return err
+	}
+	// Same address as before: UpdateConfig saw no change and did not
+	// start it again.
+	return c.server.Start()
 }
 
 // PairCreate asks the server for a pairing code to show.

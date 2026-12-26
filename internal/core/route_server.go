@@ -128,8 +128,19 @@ func (r *serverRoute) Start() error {
 	r.cancel = cancel
 	r.address = strings.TrimRight(cfg.Server.Address, "/")
 	r.state = "connecting"
-	r.client = &remote.Client{URL: r.address, Key: r.key, Hello: r.hello, Events: r.event}
-	go r.client.Run(ctx)
+	cl := &remote.Client{URL: r.address, Key: r.key, Hello: r.hello}
+	// Events from a client that was replaced or stopped are ignored (its
+	// last "disconnected" would overwrite the new state).
+	cl.Events = func(m signal.Msg) {
+		r.mu.Lock()
+		current := r.client == cl
+		r.mu.Unlock()
+		if current {
+			r.event(m)
+		}
+	}
+	r.client = cl
+	go cl.Run(ctx)
 	return nil
 }
 

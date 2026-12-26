@@ -77,8 +77,11 @@ sequenceDiagram
 ## Pairing and identity
 
 - Each device creates an **Ed25519 key pair** on first run: that is its identity.
-- **Pairing** exchanges these keys once, with a **6-digit code** or a **QR code**, on the local network or
-  through the server. The QR also carries the server address, to set up a phone in one go.
+- **Pairing** exchanges these keys once, with a **6-digit code** or a **QR code**, through the server. The QR
+  also carries the server address, to set up a phone in one go. The key is kept on the device
+  (`~/.config/tossbox/paired.json`): if the server later shows a different key, the connection is refused.
+- To join the server, the first device uses an **invite** (`sudo tossbox-server invite`); others join by
+  pairing with a device that already joined.
 - On server routes, each side **signs** its WebRTC connection fingerprint with its key. The other side checks
   the signature against the paired key. Neither the server nor anyone in the middle can impersonate a device
   or read the data.
@@ -140,31 +143,29 @@ enabled = false
 address = "https://share.example.com"
 ```
 
-## How the app is built (alpha 0.1)
+## How the app is built (alpha 0.2)
 
-- **`tossboxd`**, the Go core (static binary, standard library only), does discovery, sending and receiving,
-  and keeps the history and favorite devices. Each way of sending is a pluggable "route": the local network
-  today, the server in alpha 0.2.
+- **`tossboxd`**, the Go core (static binary), does discovery, sending and receiving, and keeps the history
+  and favorite and paired devices. Each way of sending is a "route": the local network (LocalSend) and the
+  server (WebRTC with [Pion](https://github.com/pion/webrtc)). A paired device on the local network goes over
+  the local network; if it is not there, or does not answer there, it goes through the server.
 - The **interface** (Python 3 + PyQt5) talks to the core through a local API on a unix socket
   (`$XDG_RUNTIME_DIR/tossbox/control.sock`), protected by a random token, and receives events in real time.
-  The alpha 0.3 web app will use the same API through the server.
+  Each transfer shows how it went: local network, server direct or server relayed.
 - If the interface closes, the core keeps running until you choose **Quit** in the tray.
+- The server protocol (signaling and data channel) is in [PROTOCOLO-SERVIDOR.md](PROTOCOLO-SERVIDOR.md).
 
 ## The server
 
-- **Requirements:** Linux with Docker, **512 MB RAM, 1 vCPU and a few GB of disk**; a public IPv4; a host name
-  with HTTPS (the certificate is obtained automatically via Let's Encrypt).
-- **Ports:** `443/tcp` (site, web app and signaling), `3478/udp+tcp` (STUN/TURN) and a UDP range for the relay
-  (e.g. `49160-49200`).
-- **Bandwidth is what matters most**, and only when the relay is used; memory and CPU are barely touched.
-- One command to start it (preview, subject to change):
-
-```bash
-docker run -d --name tossbox-server --restart unless-stopped \
-  -p 443:443 -p 3478:3478 -p 3478:3478/udp -p 49160-49200:49160-49200/udp \
-  -v tossbox-data:/data -e TOSSBOX_DOMAIN=share.example.com \
-  ghcr.io/tossbox-app/tossbox-server
-```
+- **`tossbox-server`**: a static Go binary with **systemd** (no Docker), plus Ubuntu's **coturn** for the
+  relay. It fits a **256 MB RAM, 1 vCPU** VM: idle, the server uses about 7 MB and coturn about 17 MB; during a
+  50 MB relay they stayed at 9 MB and 18 MB.
+- **Two ways to publish it:** behind a **reverse proxy** that already has HTTPS (Nginx Proxy Manager, Caddy,
+  Nginx, with WebSocket enabled) or with an **automatic certificate** from Let's Encrypt on the server itself.
+- **Ports:** `443/tcp` (through the proxy or direct), `3478/udp+tcp` (STUN/TURN, not through the proxy) and a
+  UDP range for the relay (e.g. `49160-49200`).
+- **Bandwidth is what matters most**, and only when the relay is used.
+- Installation, both modes and optional Docker: [deploy/README.md](../deploy/README.md).
 
 ## Technical choices (initial)
 

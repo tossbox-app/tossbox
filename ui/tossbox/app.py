@@ -209,6 +209,11 @@ class Controller(QObject):
                 self.history_dlg.reload()
             elif typ == "history_cleared" and self.history_dlg:
                 self.history_dlg.reload()
+            elif typ == "paired":
+                if self.settings_dlg is not None:
+                    self.settings_dlg.paired(data)
+                self.notify(tr("app.name"), tr("tray.paired", name=(data or {}).get("name") or "?"),
+                            key="paired:" + str((data or {}).get("id")))
             return
         if typ == "devices":
             self.window.radar.set_devices(self.state.devices)
@@ -229,6 +234,8 @@ class Controller(QObject):
                 dlg.closed_elsewhere()
         elif typ == "favorites" and self.settings_dlg:
             self.settings_dlg.refresh_favorites()
+        elif typ == "server" and self.settings_dlg:
+            self.settings_dlg.refresh_server(self.state.server)
 
     def own_name(self):
         return ((self.state.config or {}).get("device") or {}).get("name") or ""
