@@ -1,0 +1,47 @@
+Categories:
+  - Connectivity
+  - File Transfer
+License: Apache-2.0
+AuthorName: Tossbox
+WebSite: https://github.com/tossbox-app/tossbox
+SourceCode: https://github.com/tossbox-app/tossbox
+IssueTracker: https://github.com/tossbox-app/tossbox/issues
+Changelog: https://github.com/tossbox-app/tossbox/blob/HEAD/CHANGELOG.en.md
+
+AutoName: Tossbox
+
+RepoType: git
+Repo: https://github.com/tossbox-app/tossbox.git
+Binaries: https://github.com/tossbox-app/tossbox/releases/download/v%v/tossbox-%v-android.apk
+
+Builds:
+  - versionName: 0.4.0-alpha
+    versionCode: 4000
+    commit: v0.4.0-alpha
+    subdir: android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y --no-install-recommends gcc libc-dev
+    gradle:
+      - yes
+    output: build/outputs/apk/release/app-release-unsigned.apk
+    prebuild: sdkmanager 'platforms;android-37.2'
+    build:
+      - source ../versoes.env
+      - curl -Lso $HOME/go.tar.gz https://go.dev/dl/$GO_VERSION.linux-amd64.tar.gz
+      - echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  $HOME/go.tar.gz"
+        | sha256sum -c -
+      - mkdir -p $HOME/golang
+      - tar -C $HOME/golang -xzf $HOME/go.tar.gz
+      - export PATH=$HOME/golang/go/bin:$PATH
+      - ANDROID_HOME=$$SDK$$ ANDROID_NDK_HOME=$$NDK$$ bash ../../scripts/android.sh
+        core
+    ndk: 29.0.14206865
+
+AllowedAPKSigningKeys: 404754de4a7a5cd7f31a313b32dac28d7945ac58d20f832b18e4ac6e0421a9fd
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+(-[a-z]+[0-9]*)?$
+UpdateCheckData: android/app/build.gradle.kts|tossboxVersionCode\s=\s(\d+)|VERSION|(.+)
+CurrentVersion: 0.4.0-alpha
+CurrentVersionCode: 4000

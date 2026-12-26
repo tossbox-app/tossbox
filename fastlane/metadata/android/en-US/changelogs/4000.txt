@@ -1,0 +1,1 @@
+First test (alpha) version of the Android app: sending and receiving on the local network (LocalSend compatible) and through your own Tossbox server, Share menu, resume of transfers. If port 53317 is taken (for example by LocalSend), the app uses the next free one; "Always accept from this device" also works with devices paired through the server.

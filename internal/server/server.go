@@ -22,7 +22,7 @@ import (
 )
 
 // Version of the server.
-var Version = "0.3.0-alpha"
+var Version = "0.4.0-alpha"
 
 //go:embed web
 var webFS embed.FS

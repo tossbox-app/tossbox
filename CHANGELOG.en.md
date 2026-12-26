@@ -4,10 +4,15 @@
 
 ## In development
 
-Next steps: more real-world testing of the server, the native Android app (Google Play and alternative
-stores such as F-Droid; on iPhone, the web app) and only then 1.0 stable.
+Next steps: more real-world testing of the server, the Android app on F-Droid (and later on Google Play) and
+only then 1.0 stable.
 
-### Android app 0.4.0-alpha (in development, no published package)
+## 0.4.0-alpha — December 26, 2026
+
+Pre-release. First version with the **Android app** (signed APK in Releases). The self-hosted server and the web
+app are still **experimental**.
+
+### Android app
 - **Native app for Android 8 or newer**, in `android/`: the Linux app's Go core compiled with `gomobile` (one
   protocol implementation) and a Kotlin interface with Jetpack Compose and Material 3, in Portuguese and
   English, light and dark, with the brand's adaptive icon.
@@ -23,6 +28,8 @@ stores such as F-Droid; on iPhone, the web app) and only then 1.0 stable.
   `fastlane/metadata/android`. `make android` and `make android-test`.
 - Core: network interfaces are read in a way that works on Android 11+, and files to send can come from a
   source other than a path (used by the Android app). Nothing changes in the Linux app.
+- Installing: download `tossbox-0.4.0-alpha-android.apk` from the GitHub Releases and allow installing from
+  unknown sources. `versionCode` 4000; later versions install over it (same signing key).
 
 ### Fixes (core, for both the desktop and Android)
 - **Port in use:** if port 53317 is taken (for example by the official LocalSend app open on the same
@@ -32,6 +39,14 @@ stores such as F-Droid; on iPhone, the web app) and only then 1.0 stable.
   shares its port with LocalSend. Restarting the local network closes the old port before opening it again.
 - **"Always accept from this device"** is now saved for devices seen only through the server too (it used to
   fail with "unknown device" silently); on the desktop an error while setting it is shown.
+
+### Project
+- **Single version** in the `VERSION` file for the desktop app, the server, the web app and Android
+  (`make check-version` checks the copies in the code and runs with `make test-go`).
+- New Android `versionCode` scheme: `(MAJOR*10000 + MINOR*100 + PATCH) * 10 + N` (0.4.0-alpha = 4000).
+- Android build ready for F-Droid: pinned Go and NDK (`android/versoes.env`), `gomobile` built from source at
+  the `go.mod` version, unsigned APK when there is no key, no `baseline.prof` and no Git data inside the APK
+  (reproducible build). F-Droid recipe in [fdroid/](fdroid/README.md).
 
 ## 0.3.0-alpha — December 26, 2026
 

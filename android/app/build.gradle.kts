@@ -5,12 +5,26 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Versão do app Android (a do núcleo Go fica em internal/core).
-val tossboxVersion = "0.4.0-alpha"
-val tossboxVersionCode = 401 // MAIOR*10000 + MENOR*100 + CORREÇÃO (+1 numa recompilação da mesma versão de testes)
+// Versão única do projeto: o arquivo VERSION na raiz (o mesmo do Makefile).
+val tossboxVersion = rootProject.file("../VERSION").readText().trim()
 
-// Chave de assinatura: fora do repositório. Sem ela, o APK sai com a chave
-// de depuração. Formato do arquivo: storeFile, storePassword, keyAlias, keyPassword.
+// versionCode = (MAIOR*10000 + MENOR*100 + CORREÇÃO) * 10 + N, com N de 0 a 9
+// contando as publicações da mesma versão (alpha, beta, final, recompilação).
+// Ex.: 0.4.0-alpha = 4000; uma 0.4.0 final depois dela = 4001; 0.5.0-alpha = 5000.
+// Sempre crescente (o 401 dos testes de 0.4.0-alpha fica abaixo). Fica escrito
+// por extenso porque o F-Droid lê este número aqui (UpdateCheckData).
+val tossboxVersionCode = 4000
+run {
+    val (maior, menor, correcao) = tossboxVersion.substringBefore("-").split(".").map { it.toInt() }
+    val base = (maior * 10000 + menor * 100 + correcao) * 10
+    check(tossboxVersionCode in base..base + 9) {
+        "versionCode $tossboxVersionCode não confere com VERSION $tossboxVersion (esperado $base a ${base + 9})"
+    }
+}
+
+// Chave de assinatura: fora do repositório. Sem ela, o APK de release sai sem
+// assinatura (app-release-unsigned.apk), como o F-Droid espera; para testar no
+// aparelho sem a chave, use ./gradlew :app:installDebug. Formato do arquivo: storeFile, storePassword, keyAlias, keyPassword.
 val keyProps = Properties().apply {
     val path = System.getenv("TOSSBOX_KEYSTORE_PROPERTIES")
         ?: rootProject.file("../.ferramentas/keystore/keystore.properties").path
@@ -20,6 +34,8 @@ val keyProps = Properties().apply {
 
 android {
     namespace = "io.github.tossbox_app.tossbox"
+    // Fixo para a compilação ser reproduzível (o mesmo de android/versoes.env).
+    ndkVersion = "29.0.14206865"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
@@ -50,7 +66,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
+            // Reprodutível: sem o commit do Git dentro do APK.
+            vcsInfo.include = false
         }
     }
 
@@ -99,4 +117,10 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
+}
+
+// Reprodutível: o perfil de inicialização (baseline.prof) pode sair diferente
+// a cada compilação; o F-Droid recomenda desligar a geração.
+tasks.configureEach {
+    if (name.contains("ArtProfile")) enabled = false
 }

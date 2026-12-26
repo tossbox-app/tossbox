@@ -30,16 +30,25 @@ make android        # núcleo (AAR) + APK → dist/tossbox-<versão>-android.apk
 make android-test   # testes Go da camada Android + testes do app na JVM
 ```
 
-Precisa · Needs: JDK 17+, Android SDK (plataforma 37.2, build-tools), NDK e `gomobile`
-(`go install golang.org/x/mobile/cmd/gomobile@latest golang.org/x/mobile/cmd/gobind@latest`). O script
+Precisa · Needs: Go (versão em `android/versoes.env`), JDK 17+, Android SDK (plataforma 37.2, build-tools) e o
+NDK de `android/versoes.env`. O `gomobile` é compilado pelo script, na versão de `android/golib/go.mod`. O script
 `scripts/android.sh` usa o que estiver em `.ferramentas/` (fora do Git) ou as variáveis `JAVA_HOME`,
 `ANDROID_HOME`, `ANDROID_NDK_HOME`.
 
 **Assinatura · Signing.** Com o arquivo `.ferramentas/keystore/keystore.properties` (ou o caminho em
-`TOSSBOX_KEYSTORE_PROPERTIES`), o APK sai assinado com essa chave; sem ele, com a chave de depuração. Chaves e
-senhas nunca vão para o repositório. · Signed with the key described there; otherwise with the debug key.
+`TOSSBOX_KEYSTORE_PROPERTIES`), o APK sai assinado com essa chave; sem ele, sem assinatura (para testar no aparelho: `./gradlew :app:installDebug`). Chaves e
+senhas nunca vão para o repositório. · Signed with the key described there; otherwise unsigned.
 
-Versão do app · App version: `android/app/build.gradle.kts` (`tossboxVersion`, `tossboxVersionCode`).
+**Versão · Version.** `versionName` vem do arquivo `VERSION` na raiz (o mesmo do computador e do servidor);
+`versionCode` fica em `android/app/build.gradle.kts`: `(MAIOR*10000 + MENOR*100 + CORREÇÃO) * 10 + N`, com N de 0
+a 9 para publicações da mesma versão (0.4.0-alpha = 4000). A compilação falha se os dois não combinarem. ·
+`versionName` comes from the root `VERSION` file; `versionCode` = `(MAJOR*10000 + MINOR*100 + PATCH) * 10 + N`.
+
+**Reprodutível · Reproducible.** Go e NDK fixados em `android/versoes.env`; `gomobile` vem do `go.mod` de
+`android/golib`. Sem a chave, `make android` gera `dist/tossbox-<versão>-android-unsigned.apk`, que deve ser
+idêntico ao APK publicado tirando a assinatura (é o que o F-Droid confere; veja [fdroid/](../fdroid/README.md)).
+· Pinned Go and NDK; without the key the build is unsigned and should match the published APK minus the
+signature.
 Ícones · Icons: `android/tools/gerar-icones-android.py` (a partir de `brand/fonte/gerar-icones.py`).
 
 ## Lojas · Stores

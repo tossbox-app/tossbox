@@ -14,13 +14,14 @@
 </p>
 
 <p align="center">
-  <img alt="Estado: alpha 0.3" src="https://img.shields.io/badge/estado-alpha%200.3-orange">
+  <img alt="Estado: alpha 0.4" src="https://img.shields.io/badge/estado-alpha%200.4-orange">
   <img alt="Licença Apache 2.0" src="https://img.shields.io/badge/licen%C3%A7a-Apache%202.0-green">
 </p>
 
 ---
 
-> **🧪 Alpha 0.3 disponível!** App para Linux, servidor próprio opcional e app web para celulares.
+> **🧪 Alpha 0.4 disponível!** App para Linux, **app para Android**, servidor próprio opcional e app web
+> para celulares.
 > Baixe em [Releases](https://github.com/tossbox-app/tossbox/releases) e veja como [instalar](#instalar)
 > o app e [o servidor](#instalar-o-servidor). É uma versão de testes (pré-lançamento): **a parte do servidor
 > ainda está sendo validada no uso real** e pode mudar.
@@ -87,7 +88,11 @@ Os detalhes estão em [Como funciona](docs/COMO-FUNCIONA.md).
 - **Ícones para cada tema:** azul, laranja, verde, roxo, rosa, grafite, claro e monocromático
   (veja [brand/](brand/README.md))
 
-## O que vem na alpha 0.3
+## O que vem na alpha 0.4
+
+- **App para Android (novo, alpha):** envia e recebe com o Tossbox e com os apps do LocalSend no mesmo Wi-Fi e
+  com os aparelhos pareados pelo seu servidor, aparece no menu **Compartilhar** e retoma transferências. Veja
+  [Android](#android) abaixo
 
 - **Envio na rede local compatível com o LocalSend:** acha os aparelhos sozinho (multicast e, se precisar,
   varredura da rede), envia arquivos, pastas, textos e links e conversa com os apps oficiais do LocalSend nos
@@ -123,16 +128,25 @@ ainda estão sendo validados no uso real, em redes diferentes. Relatos em
 
 1. **Mais testes do servidor no uso real:** redes móveis, NAT de operadora, retransmissão pelo TURN,
    aparelhos diferentes
-2. **App nativo para Android**, na Google Play e nas lojas alternativas mais conhecidas (F-Droid e outras):
-   **em desenvolvimento, alpha** (veja abaixo)
+2. **App Android nas lojas:** primeiro o F-Droid (em breve), depois a Google Play; por enquanto, o APK está
+   nas Releases (veja abaixo)
 3. **1.0 estável**, só depois dos dois passos acima
 
-**Android (em desenvolvimento, alpha):** o app nativo está em [android/](android/README.md). Usa o mesmo núcleo
-em Go do app para Linux (compilado com `gomobile`) e uma interface própria em Kotlin com Material 3: envia e
-recebe com o Tossbox e com os apps do LocalSend no mesmo Wi-Fi e com os aparelhos pareados pelo seu servidor,
-aparece no menu **Compartilhar**, pergunta antes de receber, guarda em **Download/Tossbox** e retoma
-transferências interrompidas. Sem Google Play Services e sem rastreadores. Ainda não há pacote publicado; quem
-quiser testar pode compilar com `make android`.
+### Android
+
+**App para Android 8 ou mais novo (alpha).** Baixe o arquivo `tossbox-0.4.0-alpha-android.apk` em
+[Releases](https://github.com/tossbox-app/tossbox/releases), abra no celular e permita instalar de fontes
+desconhecidas quando o Android pedir. As próximas versões se instalam por cima. **No F-Droid: em breve.** Na
+Google Play: mais adiante.
+
+O app usa o mesmo núcleo em Go do app para Linux (compilado com `gomobile`) e uma interface própria em Kotlin com
+Material 3: envia e recebe com o Tossbox e com os apps do LocalSend no mesmo Wi-Fi e com os aparelhos pareados
+pelo seu servidor, aparece no menu **Compartilhar**, pergunta antes de receber, guarda em **Download/Tossbox** e
+retoma transferências interrompidas. Sem Google Play Services e sem rastreadores. O código está em
+[android/](android/README.md).
+
+Para conferir o APK (`apksigner verify --print-certs`), o SHA-256 do certificado de assinatura é
+`404754de4a7a5cd7f31a313b32dac28d7945ac58d20f832b18e4ac6e0421a9fd`.
 
 **iPhone e iPad:** use o **app web** do seu servidor, que é a forma recomendada: abra no Safari, toque em
 Compartilhar ▸ Adicionar à Tela de Início, e ele funciona como um app. Não haverá app na App Store. Como opção
@@ -167,7 +181,7 @@ cd tossbox
 make build        # gera dist/tossboxd
 make test         # testes do núcleo, ponta a ponta e da interface
 make run          # abre o Tossbox direto do código
-make package      # gera dist/tossbox-0.3.0-alpha-linux-amd64.tar.gz
+make package      # gera dist/tossbox-0.4.0-alpha-linux-amd64.tar.gz
 make deb          # opcional: gera um .deb (precisa de dpkg-deb)
 ```
 
@@ -182,8 +196,8 @@ testes dele. Precisa de JDK, Android SDK, NDK e `gomobile`; veja [android/README
 Só para o seu usuário, sem root (em `~/.local`):
 
 ```sh
-tar -xzf tossbox-0.3.0-alpha-linux-amd64.tar.gz
-cd tossbox-0.3.0-alpha-linux-amd64
+tar -xzf tossbox-0.4.0-alpha-linux-amd64.tar.gz
+cd tossbox-0.4.0-alpha-linux-amd64
 ./install.sh
 ```
 
@@ -225,8 +239,8 @@ O servidor é opcional e, nesta alpha, **experimental**: só serve para enviar q
 diferentes e para entregar o app web. Em resumo, num Linux com systemd (cabe numa VM de 256 MB de RAM):
 
 ```sh
-tar -xzf tossbox-server-0.3.0-alpha-linux-amd64.tar.gz
-cd tossbox-server-0.3.0-alpha-linux-amd64
+tar -xzf tossbox-server-0.4.0-alpha-linux-amd64.tar.gz
+cd tossbox-server-0.4.0-alpha-linux-amd64
 sudo apt install coturn
 sudo ./install.sh --public-url https://share.example.com ...   # veja as opções em deploy/
 sudo tossbox-server invite                                      # convite para o primeiro aparelho

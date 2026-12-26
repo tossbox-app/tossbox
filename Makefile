@@ -3,13 +3,15 @@
 
 SHELL := /bin/bash
 ENV := source scripts/env.sh &&
-VERSION := 0.3.0-alpha
+VERSION := $(shell cat VERSION)
 LDFLAGS := -s -w
 
-# App Android (alpha): versão própria, em android/app/build.gradle.kts.
+# Versão única (computador, servidor, app web e Android) no arquivo VERSION;
+# "make check-version" confere as cópias no código. O versionCode do Android
+# fica em android/app/build.gradle.kts (veja o comentário lá).
 .PHONY: android android-core android-test
 
-.PHONY: all build build-server server-package package-arm64 release-assets build-arm64 test test-go test-race test-ui test-web interop run package deb clean
+.PHONY: all build build-server server-package package-arm64 release-assets build-arm64 test test-go test-race test-ui test-web interop run package deb clean check-version
 
 all: build
 
@@ -29,7 +31,7 @@ build-arm64:
 
 test: test-go test-ui
 
-test-go:
+test-go: check-version
 	$(ENV) go vet ./... && go test -count=1 ./...
 
 # Precisa de gcc (o detector de corridas usa cgo só nos testes).
@@ -71,6 +73,9 @@ android-core:
 
 android-test:
 	bash scripts/android.sh test
+
+check-version:
+	bash scripts/check-version.sh
 
 clean:
 	rm -rf dist

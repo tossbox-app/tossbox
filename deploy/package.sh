@@ -3,7 +3,7 @@
 # Builds the server package: static binary + systemd unit + templates + installer.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSAO="${1:-0.3.0-alpha}"
+VERSAO="${1:-$(cat VERSION)}"
 . scripts/env.sh
 for ARCH in ${ARCHS:-amd64 arm64}; do
     NOME="tossbox-server-$VERSAO-linux-$ARCH"

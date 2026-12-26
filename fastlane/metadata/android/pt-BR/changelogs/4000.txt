@@ -1,0 +1,1 @@
+Primeira versão de testes (alpha) do app Android: envio e recebimento na rede local (compatível com o LocalSend) e pelo servidor Tossbox próprio, menu Compartilhar, retomada de transferências. Se a porta 53317 estiver ocupada (por exemplo, pelo LocalSend aberto), o app usa a próxima livre; "Sempre aceitar deste aparelho" funciona também com aparelhos pareados pelo servidor.

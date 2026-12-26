@@ -9,7 +9,7 @@ import {
   rtcPayload, send,
 } from "./transfer.js";
 
-const VERSION = "0.3.0-alpha";
+const VERSION = "0.4.0-alpha";
 
 // ---- textos (português do Brasil e inglês) ----
 const STR = {

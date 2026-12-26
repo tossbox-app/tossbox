@@ -1,6 +1,6 @@
 // Service worker do Tossbox: guarda a casca do app para abrir sem rede e
 // recebe arquivos do "Compartilhar" do sistema (Web Share Target).
-const CACHE = "tossbox-0.3.0-alpha-1";
+const CACHE = "tossbox-0.4.0-alpha-1";
 const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/identity.js", "/signaling.js", "/transfer.js", "/sha256.js",
   "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/favicon-32.png"];
 
