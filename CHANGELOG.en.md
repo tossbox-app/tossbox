@@ -2,7 +2,7 @@
 
 # Changelog
 
-## 0.1.0-alpha (in development)
+## 0.1.0-alpha — December 25, 2026
 
 First version: a Linux app that sends and receives on the local network, compatible with LocalSend.
 

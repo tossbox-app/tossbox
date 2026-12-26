@@ -14,16 +14,16 @@
 </p>
 
 <p align="center">
-  <img alt="Status: in development" src="https://img.shields.io/badge/status-in%20development-orange">
-  <img alt="Next: alpha 0.1" src="https://img.shields.io/badge/next-alpha%200.1-blue">
+  <img alt="Status: alpha 0.1" src="https://img.shields.io/badge/status-alpha%200.1-orange">
+  <img alt="Next: alpha 0.2" src="https://img.shields.io/badge/next-alpha%200.2-blue">
   <img alt="License Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-green">
 </p>
 
 ---
 
-> **A new project, under construction.** **Alpha 0.1** (Linux, local network) already works in this repository
-> and can be [built and installed](#building) by hand, but there is no published release to download yet.
-> Follow [Releases](https://github.com/tossbox-app/tossbox/releases) or ⭐ / *Watch* the repository.
+> **🎉 Alpha 0.1 is out!** A Linux app that sends and receives on the local network, LocalSend compatible.
+> Download it from [Releases](https://github.com/tossbox-app/tossbox/releases/latest) and see how to
+> [install](#installing) it. It's a test release: the server (0.2) and the web app (0.3) come next.
 
 <p align="center">
   <img src="docs/imagens/mac-principal-claro.png" width="49%" alt="Tossbox main window, light theme">
