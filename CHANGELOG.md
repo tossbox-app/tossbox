@@ -4,8 +4,8 @@
 
 ## Em desenvolvimento
 
-Nada ainda. Próximos passos: mais testes do servidor no uso real, apps nativos para Android e iOS (lojas
-oficiais e alternativas, como o F-Droid) e só depois a 1.0 estável.
+Nada ainda. Próximos passos: mais testes do servidor no uso real, app nativo para Android (Google Play e
+lojas alternativas, como o F-Droid; no iPhone, o app web) e só depois a 1.0 estável.
 
 ## 0.3.0-alpha — 26 de dezembro de 2026
 

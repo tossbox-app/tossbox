@@ -124,9 +124,13 @@ help a lot.
 
 1. **More real-world testing of the server:** mobile networks, carrier-grade NAT, TURN relaying, different
    devices
-2. **Native Android and iOS apps**, on the official stores (Google Play and the App Store) and on the
-   best-known alternative stores (F-Droid and others)
+2. **Native Android app**, on Google Play and on the best-known alternative stores (F-Droid and others)
 3. **1.0 stable**, only after the two steps above
+
+**iPhone and iPad:** use your server's **web app**, the recommended way: open it in Safari, tap Share ▸ Add
+to Home Screen, and it works like an app. There will be no App Store app. As an advanced option, later on, we
+may offer an unsigned IPA for people who sideload it themselves with SideStore or AltStore (with a free Apple
+account, the app has to be refreshed every 7 days).
 
 Later: Windows and macOS, more packages (.deb, Flatpak, AppImage), a Docker image for the server and a
 security audit of the protocol.

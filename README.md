@@ -123,9 +123,13 @@ ainda estão sendo validados no uso real, em redes diferentes. Relatos em
 
 1. **Mais testes do servidor no uso real:** redes móveis, NAT de operadora, retransmissão pelo TURN,
    aparelhos diferentes
-2. **Apps nativos para Android e iOS**, nas lojas oficiais (Google Play e App Store) e nas lojas alternativas
-   mais conhecidas (F-Droid e outras)
+2. **App nativo para Android**, na Google Play e nas lojas alternativas mais conhecidas (F-Droid e outras)
 3. **1.0 estável**, só depois dos dois passos acima
+
+**iPhone e iPad:** use o **app web** do seu servidor, que é a forma recomendada: abra no Safari, toque em
+Compartilhar ▸ Adicionar à Tela de Início, e ele funciona como um app. Não haverá app na App Store. Como opção
+avançada, no futuro, poderemos oferecer um IPA sem assinatura para quem instala por conta própria com o
+SideStore ou o AltStore (com conta Apple gratuita, o app precisa ser renovado a cada 7 dias).
 
 Depois: Windows e macOS, mais pacotes (.deb, Flatpak, AppImage), imagem Docker do servidor e auditoria de
 segurança do protocolo.

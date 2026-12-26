@@ -4,8 +4,8 @@
 
 ## In development
 
-Nothing yet. Next steps: more real-world testing of the server, native Android and iOS apps (official and
-alternative stores such as F-Droid) and only then 1.0 stable.
+Nothing yet. Next steps: more real-world testing of the server, a native Android app (Google Play and
+alternative stores such as F-Droid; on iPhone, the web app) and only then 1.0 stable.
 
 ## 0.3.0-alpha — December 26, 2026
 
