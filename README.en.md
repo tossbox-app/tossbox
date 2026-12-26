@@ -14,16 +14,16 @@
 </p>
 
 <p align="center">
-  <img alt="Status: alpha 0.1" src="https://img.shields.io/badge/status-alpha%200.1-orange">
-  <img alt="Next: alpha 0.2" src="https://img.shields.io/badge/next-alpha%200.2-blue">
+  <img alt="Status: alpha 0.3" src="https://img.shields.io/badge/status-alpha%200.3-orange">
   <img alt="License Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-green">
 </p>
 
 ---
 
-> **🎉 Alpha 0.1 is out!** A Linux app that sends and receives on the local network, LocalSend compatible.
+> **🧪 Alpha 0.3 is out!** A Linux app, an optional self-hosted server and a web app for phones.
 > Download it from [Releases](https://github.com/tossbox-app/tossbox/releases) and see how to
-> [install](#installing) it. It's a test release: the server (0.2) and the web app (0.3) are already in the code and ship in the next release.
+> [install](#installing) the app and [the server](#installing-the-server). It's a test release (pre-release):
+> **the server part is still being validated in real-world use** and may change.
 
 <p align="center">
   <img src="docs/imagens/mac-principal-claro.png" width="49%" alt="Tossbox main window, light theme">
@@ -89,52 +89,49 @@ Details in [How it works](docs/HOW-IT-WORKS.en.md).
 - **Icons for every theme:** blue, orange, green, purple, pink, graphite, light and monochrome
   (see [brand/](brand/README.md))
 
-## Roadmap
+## What's in alpha 0.3
 
-| Version | Contents |
-|---|---|
-| alpha 0.1 | Linux app: send and receive on the local network, LocalSend compatible, tray and settings |
-| alpha 0.2 | Self-hosted server, pairing and automatic switching outside the local network |
-| **alpha 0.3** | Installable web app (phones and computers without the app) |
-| beta | Windows and macOS, packages (.deb, Flatpak, AppImage) and a Docker image for the server |
-| 1.0 | Stable, with a security audit of the protocol |
-
-## Alpha 0.3 (in development)
-
-- **Web app** at your server's address (like `https://share.example.com`): open it on your phone, point the
-  camera at the QR code under **Settings → Tossbox server → Show code** on the computer, and you're done
-- Sends and receives files and text with your devices and other paired browsers, from any network
-- Installable on the home screen; on Android, it shows up in the **Share** menu
+- **LocalSend-compatible local sending:** finds devices on its own (multicast and, if needed, a network
+  sweep), sends files, folders, text and links, and talks to the official LocalSend apps in both directions
+- **Resume of interrupted transfers** between two Tossbox devices: if the connection drops, the transfer picks
+  up where it stopped, with a SHA-256 check at the end
+- **Optional self-hosted server** ([deploy/](deploy/README.en.md)): pairing with a 6-digit code or QR; then a
+  paired device goes over the local network when it is nearby and through the server when it is not, by direct
+  WebRTC or, if the networks block it, relayed by TURN (coturn), always end-to-end encrypted; each transfer
+  shows its path
+- **Installable web app (PWA)** at your server's address (like `https://share.example.com`): works in the
+  browser of any phone or computer, no app store needed; open it on your phone, point the camera at the QR code
+  under **Settings → Tossbox server → Show code** on the computer, and you're done. Installable on the home
+  screen; on Android, it shows up in the **Share** menu
+- **Linux desktop app** (amd64 and arm64): "radar" window with devices around **This computer**, drag and
+  drop, confirmation request with the file list, optional PIN, history with **Show in folder**, tray icon,
+  light/dark theme, Portuguese and English, and commands for system panels (`tossbox --send`,
+  `tossbox --receiving on|off`)
 
 <p align="center">
   <img src="docs/imagens/web-principal-claro.png" width="40%" alt="Tossbox web app on a phone, light theme">
   <img src="docs/imagens/web-principal-escuro.png" width="40%" alt="Tossbox web app on a phone, dark theme">
 </p>
 
-## Alpha 0.2 (in development)
+## Status
 
-- **Your own server** ([deploy/](deploy/README.en.md)): `tossbox-server` with systemd and coturn, behind a
-  reverse proxy (such as Nginx Proxy Manager) or with an automatic certificate
-- **Pairing** with a 6-digit code or QR, in **Settings → Tossbox server**; the first device joins with an
-  invite (`sudo tossbox-server invite`)
-- **Automatic switching:** a paired device goes over the local network when it is nearby and through the
-  server when it is not, direct (WebRTC) or relayed by TURN, always encrypted; each transfer shows its path
-- Half-sent files resume where they stopped, on both routes
-- For Pomar OS and other systems: `tossbox --send`, `tossbox --receiving on|off` and an `/opt/tossbox` install
+Local sending (LocalSend compatible) and the Linux app are the most tested parts. The **self-hosted server**
+(pairing, WebRTC, TURN) and the **web app** are new: they work in our tests but are still being validated in
+real-world use, across different networks. Reports in [Issues](https://github.com/tossbox-app/tossbox/issues)
+help a lot.
 
-## Alpha 0.1
+## Roadmap
 
-What already works (Linux):
+1. **More real-world testing of the server:** mobile networks, carrier-grade NAT, TURN relaying, different
+   devices
+2. **Native Android and iOS apps**, on the official stores (Google Play and the App Store) and on the
+   best-known alternative stores (F-Droid and others)
+3. **1.0 stable**, only after the two steps above
 
-- Finding devices on the local network (multicast and, if needed, a network sweep) and showing them on a
-  "radar" around **This computer**
-- Sending files, folders, text and links: by dragging onto a device, with the **Send…** button or from the tray
-  icon
-- Receiving with a confirmation request (file list and sizes, **Always accept from this device**), optional
-  PIN, progress, cancel and a history with **Show in folder**
-- Talking to the official LocalSend apps in both directions (tested with LocalSend 1.19)
-- Settings applied instantly: name, folder, who can send (everyone, favorites only, nobody), auto-accept from
-  favorites, PIN, light/dark theme, icon, language (Portuguese or English), open at login
+Later: Windows and macOS, more packages (.deb, Flatpak, AppImage), a Docker image for the server and a
+security audit of the protocol.
+
+Each release's history is in the [CHANGELOG](CHANGELOG.en.md).
 
 <details>
 <summary>More screenshots</summary>
@@ -159,7 +156,7 @@ cd tossbox
 make build        # builds dist/tossboxd
 make test         # core, end-to-end and interface tests
 make run          # runs Tossbox straight from the source tree
-make package      # builds dist/tossbox-0.1.0-alpha-linux-amd64.tar.gz
+make package      # builds dist/tossbox-0.3.0-alpha-linux-amd64.tar.gz
 make deb          # optional: builds a .deb (needs dpkg-deb)
 ```
 
@@ -171,8 +168,8 @@ the official LocalSend CLI, checks its SHA-256 and tests the two talking to each
 For your user only, no root (into `~/.local`):
 
 ```sh
-tar -xzf tossbox-0.1.0-alpha-linux-amd64.tar.gz
-cd tossbox-0.1.0-alpha-linux-amd64
+tar -xzf tossbox-0.3.0-alpha-linux-amd64.tar.gz
+cd tossbox-0.3.0-alpha-linux-amd64
 ./install.sh
 ```
 
@@ -191,6 +188,8 @@ This gives `/opt/tossbox/{bin,ui,icons}`, the `tossbox` and `tossboxd` commands 
 entry in `/usr/local/share/applications` and icons in `/usr/local/share/icons`. Each user keeps their own
 settings.
 
+On a Raspberry Pi and other 64-bit ARM machines, use the `linux-arm64` package.
+
 ### Command line
 
 ```sh
@@ -206,6 +205,22 @@ restores the previous choice. Local API: `GET`/`PUT /v1/receiving` with `{"enabl
 
 If the computer has a firewall, allow port **53317** (TCP and UDP) on the local network; otherwise other
 devices cannot find this one. On Ubuntu with ufw: `sudo ufw allow 53317`.
+
+## Installing the server
+
+The server is optional and, in this alpha, **experimental**: it is only needed to send when devices are on
+different networks and to serve the web app. In short, on a Linux machine with systemd (a 256 MB RAM VM is enough):
+
+```sh
+tar -xzf tossbox-server-0.3.0-alpha-linux-amd64.tar.gz
+cd tossbox-server-0.3.0-alpha-linux-amd64
+sudo apt install coturn
+sudo ./install.sh --public-url https://share.example.com ...   # see the options in deploy/
+sudo tossbox-server invite                                      # invite for the first device
+```
+
+The step-by-step guide, the ports and both modes (behind a reverse proxy or with an automatic Let's Encrypt
+certificate) are in [deploy/README.en.md](deploy/README.en.md).
 
 ## Quick answers
 

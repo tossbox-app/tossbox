@@ -83,7 +83,7 @@ Quem envia cancela a sessão. **[impl]** O receptor oficial também chama o `can
 
 ## 5. Download API (envio reverso)
 
-`prepare-download` / `download` para navegadores. **Não implementado na alpha 0.1** (`download: false`).
+`prepare-download` / `download` para navegadores. **Não implementado** (o app web do servidor cobre os navegadores) (`download: false`).
 
 ## 6. `GET /api/localsend/v2/info`
 

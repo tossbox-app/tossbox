@@ -28,8 +28,8 @@ Behind NAT, forward 3478 (udp+tcp) and 49160–49200/udp on the router straight 
 ## Install
 
 ```sh
-tar -xzf tossbox-server-0.2.0-alpha-linux-amd64.tar.gz
-cd tossbox-server-0.2.0-alpha-linux-amd64
+tar -xzf tossbox-server-0.3.0-alpha-linux-amd64.tar.gz
+cd tossbox-server-0.3.0-alpha-linux-amd64
 sudo apt install coturn
 ```
 

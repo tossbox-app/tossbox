@@ -1,10 +1,10 @@
 # Protocolo pelo servidor Tossbox · Tossbox server protocol
 
-Versão 1 (alpha 0.2). Como dois aparelhos pareados se acham pelo `tossbox-server` e transferem por um canal
+Versão 1 (desde a alpha 0.2). Como dois aparelhos pareados se acham pelo `tossbox-server` e transferem por um canal
 de dados WebRTC. O código está em `internal/signal` (mensagens e assinaturas), `internal/server` (servidor),
 `internal/remote` (cliente) e `internal/rtc` (canal de dados).
 
-Version 1 (alpha 0.2). How two paired devices find each other through `tossbox-server` and transfer over a
+Version 1 (since alpha 0.2). How two paired devices find each other through `tossbox-server` and transfer over a
 WebRTC data channel. Code: `internal/signal` (messages and signatures), `internal/server` (server),
 `internal/remote` (client) and `internal/rtc` (data channel).
 

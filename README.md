@@ -14,16 +14,16 @@
 </p>
 
 <p align="center">
-  <img alt="Estado: alpha 0.1" src="https://img.shields.io/badge/estado-alpha%200.1-orange">
-  <img alt="Próxima versão: alpha 0.2" src="https://img.shields.io/badge/pr%C3%B3xima-alpha%200.2-blue">
+  <img alt="Estado: alpha 0.3" src="https://img.shields.io/badge/estado-alpha%200.3-orange">
   <img alt="Licença Apache 2.0" src="https://img.shields.io/badge/licen%C3%A7a-Apache%202.0-green">
 </p>
 
 ---
 
-> **🎉 Alpha 0.1 disponível!** App para Linux que envia e recebe na rede local, compatível com o LocalSend.
-> Baixe em [Releases](https://github.com/tossbox-app/tossbox/releases) e veja como [instalar](#instalar).
-> É uma versão de testes: o servidor (0.2) e o app web (0.3) já estão no código e entram na próxima versão.
+> **🧪 Alpha 0.3 disponível!** App para Linux, servidor próprio opcional e app web para celulares.
+> Baixe em [Releases](https://github.com/tossbox-app/tossbox/releases) e veja como [instalar](#instalar)
+> o app e [o servidor](#instalar-o-servidor). É uma versão de testes (pré-lançamento): **a parte do servidor
+> ainda está sendo validada no uso real** e pode mudar.
 
 <p align="center">
   <img src="docs/imagens/mac-principal-claro.png" width="49%" alt="Janela principal do Tossbox, tema claro">
@@ -87,53 +87,50 @@ Os detalhes estão em [Como funciona](docs/COMO-FUNCIONA.md).
 - **Ícones para cada tema:** azul, laranja, verde, roxo, rosa, grafite, claro e monocromático
   (veja [brand/](brand/README.md))
 
-## Planos
+## O que vem na alpha 0.3
 
-| Versão | Conteúdo |
-|---|---|
-| alpha 0.1 | App para Linux: enviar e receber na rede local, compatível com o LocalSend, com bandeja e ajustes |
-| alpha 0.2 | Servidor auto-hospedado, pareamento e troca automática para fora da rede |
-| **alpha 0.3** | App web instalável (celulares e computadores sem o app) |
-| beta | Windows e macOS, pacotes (.deb, Flatpak, AppImage) e imagem Docker do servidor |
-| 1.0 | Estável, com auditoria de segurança do protocolo |
-
-## A alpha 0.3 (em desenvolvimento)
-
-- **App web** no endereço do seu servidor (como `https://share.example.com`): abra no celular, aponte a
-  câmera para o QR em **Ajustes → Servidor Tossbox → Mostrar código** no computador e pronto
-- Envia e recebe arquivos e textos com os seus aparelhos e com outros navegadores pareados, de qualquer rede
-- Instalável na tela inicial; no Android, aparece no menu **Compartilhar**
+- **Envio na rede local compatível com o LocalSend:** acha os aparelhos sozinho (multicast e, se precisar,
+  varredura da rede), envia arquivos, pastas, textos e links e conversa com os apps oficiais do LocalSend nos
+  dois sentidos
+- **Retomada de transferências interrompidas** entre dois Tossbox: se a conexão cai, o envio continua de onde
+  parou, com conferência do SHA-256 no fim
+- **Servidor próprio opcional** ([deploy/](deploy/README.md)): pareamento por código de 6 dígitos ou QR;
+  depois, um aparelho pareado vai pela rede local quando está por perto e pelo servidor quando não está, por
+  WebRTC direto ou, se as redes bloquearem, retransmitido pelo TURN (coturn), sempre cifrado de ponta a ponta;
+  cada transferência mostra o caminho
+- **App web instalável (PWA)** no endereço do seu servidor (como `https://share.example.com`): funciona no
+  navegador de qualquer celular ou computador, sem loja de apps; abra no celular, aponte a câmera para o QR em
+  **Ajustes → Servidor Tossbox → Mostrar código** no computador e pronto. Instalável na tela inicial; no
+  Android, aparece no menu **Compartilhar**
+- **App para Linux** (amd64 e arm64): janela "radar" com os aparelhos em volta de **Este computador**,
+  arrastar e soltar, pedido de confirmação com lista de arquivos, PIN opcional, histórico com **Mostrar na
+  pasta**, ícone na bandeja, tema claro/escuro, português e inglês, e comandos para painéis do sistema
+  (`tossbox --send`, `tossbox --receiving on|off`)
 
 <p align="center">
   <img src="docs/imagens/web-principal-claro.png" width="40%" alt="App web do Tossbox no celular, tema claro">
   <img src="docs/imagens/web-principal-escuro.png" width="40%" alt="App web do Tossbox no celular, tema escuro">
 </p>
 
-## A alpha 0.2 (em desenvolvimento)
+## Situação
 
-- **Servidor próprio** ([deploy/](deploy/README.md)): `tossbox-server` com systemd e coturn, atrás de um proxy
-  reverso (como o Nginx Proxy Manager) ou com certificado automático
-- **Pareamento** por código de 6 dígitos ou QR, em **Ajustes → Servidor Tossbox**; o primeiro aparelho entra
-  com um convite (`sudo tossbox-server invite`)
-- **Troca automática:** um aparelho pareado vai pela rede local quando está por perto e pelo servidor quando
-  não está, direto (WebRTC) ou retransmitido pelo TURN, sempre cifrado; a transferência mostra o caminho
-- Arquivos pela metade continuam de onde pararam, nas duas rotas
-- Para o Pomar OS e outros sistemas: `tossbox --send`, `tossbox --receiving on|off` e instalação em
-  `/opt/tossbox`
+O envio pela rede local (compatível com o LocalSend) e o app para Linux são a parte mais testada. O
+**servidor próprio** (pareamento, WebRTC, TURN) e o **app web** são novos: funcionam nos nossos testes, mas
+ainda estão sendo validados no uso real, em redes diferentes. Relatos em
+[Issues](https://github.com/tossbox-app/tossbox/issues) ajudam muito.
 
-## A alpha 0.1
+## Planos
 
-O que já funciona (Linux):
+1. **Mais testes do servidor no uso real:** redes móveis, NAT de operadora, retransmissão pelo TURN,
+   aparelhos diferentes
+2. **Apps nativos para Android e iOS**, nas lojas oficiais (Google Play e App Store) e nas lojas alternativas
+   mais conhecidas (F-Droid e outras)
+3. **1.0 estável**, só depois dos dois passos acima
 
-- Achar aparelhos na rede local (multicast e, se precisar, varredura da rede) e mostrá-los num "radar" em volta
-  de **Este computador**
-- Enviar arquivos, pastas, textos e links: arrastando sobre o aparelho, pelo botão **Enviar…** ou pelo ícone da
-  bandeja
-- Receber com pedido de confirmação (lista de arquivos e tamanhos, **Sempre aceitar deste aparelho**), PIN
-  opcional, progresso, cancelamento e histórico com **Mostrar na pasta**
-- Conversar com os apps oficiais do LocalSend nos dois sentidos (testado com o LocalSend 1.19)
-- Ajustes aplicados na hora: nome, pasta, quem pode enviar (todos na rede, só favoritos, ninguém), aceitar
-  sozinho dos favoritos, PIN, tema claro/escuro, ícone, idioma (português ou inglês), abrir ao entrar na sessão
+Depois: Windows e macOS, mais pacotes (.deb, Flatpak, AppImage), imagem Docker do servidor e auditoria de
+segurança do protocolo.
+
+O histórico de cada versão está no [CHANGELOG](CHANGELOG.md).
 
 <details>
 <summary>Mais imagens</summary>
@@ -158,7 +155,7 @@ cd tossbox
 make build        # gera dist/tossboxd
 make test         # testes do núcleo, ponta a ponta e da interface
 make run          # abre o Tossbox direto do código
-make package      # gera dist/tossbox-0.1.0-alpha-linux-amd64.tar.gz
+make package      # gera dist/tossbox-0.3.0-alpha-linux-amd64.tar.gz
 make deb          # opcional: gera um .deb (precisa de dpkg-deb)
 ```
 
@@ -170,8 +167,8 @@ Outros alvos: `make test-race` (detector de corridas, precisa de gcc), `make bui
 Só para o seu usuário, sem root (em `~/.local`):
 
 ```sh
-tar -xzf tossbox-0.1.0-alpha-linux-amd64.tar.gz
-cd tossbox-0.1.0-alpha-linux-amd64
+tar -xzf tossbox-0.3.0-alpha-linux-amd64.tar.gz
+cd tossbox-0.3.0-alpha-linux-amd64
 ./install.sh
 ```
 
@@ -189,6 +186,8 @@ sudo ./install.sh --remover --prefix /opt/tossbox
 Ficam `/opt/tossbox/{bin,ui,icons}`, os comandos `tossbox` e `tossboxd` em `/usr/local/bin`, o atalho em
 `/usr/local/share/applications` e os ícones em `/usr/local/share/icons`. Cada usuário tem os próprios ajustes.
 
+Em Raspberry Pi e outros ARM 64 bits, use o pacote `linux-arm64`.
+
 ### Linha de comando
 
 ```sh
@@ -204,6 +203,22 @@ novo, volta a escolha anterior. Pela API local: `GET`/`PUT /v1/receiving` com `{
 
 Se o computador tiver firewall, libere a porta **53317** (TCP e UDP) para a rede local; sem isso os outros
 aparelhos não acham este. No Ubuntu com ufw: `sudo ufw allow 53317`.
+
+## Instalar o servidor
+
+O servidor é opcional e, nesta alpha, **experimental**: só serve para enviar quando os aparelhos estão em redes
+diferentes e para entregar o app web. Em resumo, num Linux com systemd (cabe numa VM de 256 MB de RAM):
+
+```sh
+tar -xzf tossbox-server-0.3.0-alpha-linux-amd64.tar.gz
+cd tossbox-server-0.3.0-alpha-linux-amd64
+sudo apt install coturn
+sudo ./install.sh --public-url https://share.example.com ...   # veja as opções em deploy/
+sudo tossbox-server invite                                      # convite para o primeiro aparelho
+```
+
+O passo a passo, as portas e os dois modos (atrás de um proxy reverso ou com certificado automático do Let's
+Encrypt) estão em [deploy/README.md](deploy/README.md).
 
 ## Perguntas rápidas
 

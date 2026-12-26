@@ -109,10 +109,10 @@ Tudo o que muda o comportamento fica nos ajustes (janela **Ajustes**, aplicados 
 | Tema do ícone | azul, laranja, verde, roxo, rosa, grafite, claro, monocromático ou automático |
 | Idioma | português (padrão) ou inglês |
 | Abrir ao entrar na sessão | desligado por padrão |
-| Servidor | endereço (ex.: `https://share.exemplo.com`), ligado ou desligado (**em breve, alpha 0.2**) |
+| Servidor | endereço (ex.: `https://share.example.com`), ligado ou desligado, convite e aparelhos pareados (seção **Servidor Tossbox**) |
 
-Na alpha 0.1, **favoritos** são os aparelhos que você marca na janela principal (clique no aparelho →
-**Favorito**). Quando o pareamento chegar (alpha 0.2), os aparelhos pareados passam a contar como favoritos.
+**Favoritos** são os aparelhos que você marca na janela principal (clique no aparelho → **Favorito**) e os
+aparelhos pareados pelo servidor, que contam como favoritos.
 Para valer como favorito, o aparelho precisa provar a sua identidade (certificado conferido na conexão).
 
 Exemplo do arquivo de configuração (`~/.config/tossbox/tossbox.toml`, escrito pelo app):
@@ -139,12 +139,12 @@ icon_theme = "auto"
 language = "pt-BR"        # "pt-BR" | "en"
 autostart = false
 
-[server]                  # alpha 0.2
+[server]                  # opcional
 enabled = false
-address = "https://share.exemplo.com"
+address = "https://share.example.com"
 ```
 
-## Como o app é montado (alpha 0.2)
+## Como o app é montado
 
 - **`tossboxd`**, o núcleo em Go (binário estático), faz a descoberta, os envios e os recebimentos, guarda o
   histórico e os aparelhos favoritos e pareados. Cada caminho de envio é uma "rota": a rede local (LocalSend)

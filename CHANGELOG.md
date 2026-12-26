@@ -4,7 +4,15 @@
 
 ## Em desenvolvimento
 
-### App web (alpha 0.3)
+Nada ainda. Próximos passos: mais testes do servidor no uso real, apps nativos para Android e iOS (lojas
+oficiais e alternativas, como o F-Droid) e só depois a 1.0 estável.
+
+## 0.3.0-alpha — 26 de dezembro de 2026
+
+Pré-lançamento. Inclui tudo da 0.2.0-alpha, que não teve pacote próprio. **O servidor auto-hospedado e o app
+web são experimentais:** funcionam nos testes, mas ainda estão sendo validados no uso real.
+
+### App web
 - **App web instalável**, entregue pelo próprio `tossbox-server` no endereço dele (por exemplo
   `https://share.example.com`): funciona no navegador de celulares e computadores sem o Tossbox e pode ser
   instalado na tela inicial (PWA). JavaScript puro, sem framework e sem nada de fora; claro e escuro;
@@ -19,7 +27,9 @@
 - A identidade do navegador é uma chave Ed25519 que não sai dele (WebCrypto, não exportável, no IndexedDB).
 - Servidor: `GET /v1/qr` (QR em SVG), tipo certo para o manifest e `no-cache` para os arquivos do app.
 
-### Rota pelo servidor (alpha 0.2)
+## 0.2.0-alpha — 26 de dezembro de 2026 (sem pacote; publicada junto com a 0.3.0-alpha)
+
+### Rota pelo servidor
 - **`tossbox-server`**, servidor opcional e auto-hospedado: binário Go estático com systemd (sem Docker),
   sinalização por WebSocket, aparelhos identificados por chave Ed25519, convites
   (`sudo tossbox-server invite`), pareamento por código de 6 dígitos ou QR e credenciais TURN de curta duração

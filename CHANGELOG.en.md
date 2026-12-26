@@ -4,7 +4,15 @@
 
 ## In development
 
-### Web app (alpha 0.3)
+Nothing yet. Next steps: more real-world testing of the server, native Android and iOS apps (official and
+alternative stores such as F-Droid) and only then 1.0 stable.
+
+## 0.3.0-alpha — December 26, 2026
+
+Pre-release. It includes everything from 0.2.0-alpha, which had no package of its own. **The self-hosted
+server and the web app are experimental:** they work in tests but are still being validated in real-world use.
+
+### Web app
 - **Installable web app**, served by `tossbox-server` itself at its address (for example
   `https://share.example.com`): it works in the browser on phones and computers without Tossbox and can be
   installed on the home screen (PWA). Plain JavaScript, no framework and nothing external; light and dark;
@@ -19,7 +27,9 @@
 - The browser identity is an Ed25519 key that never leaves it (WebCrypto, non-extractable, in IndexedDB).
 - Server: `GET /v1/qr` (SVG QR code), the right type for the manifest and `no-cache` for the app files.
 
-### Server route (alpha 0.2)
+## 0.2.0-alpha — December 26, 2026 (no package; released together with 0.3.0-alpha)
+
+### Server route
 - **`tossbox-server`**, an optional self-hosted server: a static Go binary with systemd (no Docker), WebSocket
   signaling, devices identified by Ed25519 keys, invites (`sudo tossbox-server invite`), pairing with a 6-digit
   code or QR, and short-lived TURN credentials for coturn. Modes behind a reverse proxy (trusts

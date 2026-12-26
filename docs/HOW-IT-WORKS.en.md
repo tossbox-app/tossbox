@@ -108,10 +108,10 @@ Everything that changes behaviour lives in Settings (applied instantly):
 | Icon theme | blue, orange, green, purple, pink, graphite, light, monochrome or automatic |
 | Language | Portuguese (default) or English |
 | Open at login | off by default |
-| Server | address (e.g. `https://share.example.com`), on or off (**coming in alpha 0.2**) |
+| Server | address (e.g. `https://share.example.com`), on or off, invite and paired devices (**Tossbox server** section) |
 
-In alpha 0.1, **favorites** are the devices you mark in the main window (click a device → **Favorite**). Once
-pairing arrives (alpha 0.2), paired devices count as favorites. To count as a favorite, a device must prove its
+**Favorites** are the devices you mark in the main window (click a device → **Favorite**) plus the devices
+paired through the server, which count as favorites. To count as a favorite, a device must prove its
 identity (certificate checked on connection).
 
 Example configuration file (`~/.config/tossbox/tossbox.toml`, written by the app):
@@ -138,12 +138,12 @@ icon_theme = "auto"
 language = "pt-BR"        # "pt-BR" | "en"
 autostart = false
 
-[server]                  # alpha 0.2
+[server]                  # optional
 enabled = false
 address = "https://share.example.com"
 ```
 
-## How the app is built (alpha 0.2)
+## How the app is built
 
 - **`tossboxd`**, the Go core (static binary), does discovery, sending and receiving, and keeps the history
   and favorite and paired devices. Each way of sending is a "route": the local network (LocalSend) and the
