@@ -28,6 +28,9 @@ object Util {
         return if (head.isNotEmpty() && head.all { it.isLowerCase() || it == '_' }) head else ""
     }
 
+    /** Primeiro número inteiro do texto (a porta numa mensagem de erro). */
+    fun firstNumber(s: String): Int? = Regex("\\d+").find(s)?.value?.toIntOrNull()
+
     /** Texto de um link de pareamento sem o código (o que ainda vale mostrar). */
     fun looksLikePairLink(s: String): Boolean {
         val t = s.trim()

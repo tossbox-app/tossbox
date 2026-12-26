@@ -28,6 +28,8 @@ func (r *localRoute) n() *localsend.Node {
 func (r *localRoute) Name() string { return "localsend" }
 
 func (r *localRoute) Start() error {
+	// Never two servers at once: close the old one before binding again.
+	r.Stop()
 	cfg := r.c.cfg.Get()
 	node := &localsend.Node{
 		Opts: localsend.Options{
@@ -98,6 +100,16 @@ func (r *localRoute) Port() int {
 		return 0
 	}
 	return n.Server.Port()
+}
+
+// PreferredPort is the configured port when it was taken and the route
+// fell back to another one (Port); 0 otherwise.
+func (r *localRoute) PreferredPort() int {
+	n := r.n()
+	if n == nil || !n.PortFallback() {
+		return 0
+	}
+	return n.Opts.Port
 }
 
 func (r *localRoute) Probe(ctx context.Context, addr string) (Device, error) {

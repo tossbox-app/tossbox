@@ -21,6 +21,15 @@ object Errors {
         return if (res != 0) ctx.getString(res) else msg.ifEmpty { ctx.getString(R.string.failed) }
     }
 
+    /** Erro ao ligar a rede local (status.error ou a exceção do start). */
+    fun start(ctx: Context, raw: String): String {
+        val msg = raw.trim().removePrefix("rede local:").trim()
+        return when (Util.errorCode(msg)) {
+            "port_busy" -> ctx.getString(R.string.err_port_busy, Util.firstNumber(msg) ?: 53317)
+            else -> ctx.getString(R.string.start_error, msg)
+        }
+    }
+
     /** Campo "error" de uma transferência. */
     fun transfer(ctx: Context, code: String): String = when (code) {
         "" -> ""

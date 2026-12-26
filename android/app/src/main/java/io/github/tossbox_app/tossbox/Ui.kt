@@ -130,6 +130,7 @@ fun App(act: MainActivity) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MainScreen(act: MainActivity, s: UiState, onSettings: () -> Unit, onHistory: () -> Unit) {
+    val ctx = LocalContext.current
     val run = rememberRunner(act)
     var sheetFor by remember { mutableStateOf<Device?>(null) }
     var askAddress by remember { mutableStateOf(false) }
@@ -161,8 +162,15 @@ private fun MainScreen(act: MainActivity, s: UiState, onSettings: () -> Unit, on
             if (s.startError.isNotEmpty() || s.status.error.isNotEmpty()) {
                 item {
                     Text(
-                        stringResource(R.string.start_error, s.status.error.ifEmpty { s.startError }),
+                        Errors.start(ctx, s.status.error.ifEmpty { s.startError }),
                         color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            } else if (s.status.preferredPort > 0 && s.status.port > 0) {
+                item {
+                    Text(
+                        stringResource(R.string.port_fallback, s.status.preferredPort, s.status.port),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }

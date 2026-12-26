@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -316,15 +317,18 @@ func (c *Core) SetReceiving(on bool) error {
 
 // Status is shown by the interface.
 type Status struct {
-	Version     string   `json:"version"`
-	Name        string   `json:"name"`
-	Fingerprint string   `json:"fingerprint"`
-	Port        int      `json:"port"`
-	Addresses   []string `json:"addresses"`
-	LocalSend   bool     `json:"localsend"`
-	Multicast   bool     `json:"multicast"`
-	Error       string   `json:"error,omitempty"`
-	ConfigPath  string   `json:"config_path"`
+	Version     string `json:"version"`
+	Name        string `json:"name"`
+	Fingerprint string `json:"fingerprint"`
+	Port        int    `json:"port"`
+	// PreferredPort is set when the configured port was taken by another
+	// program and Port is the free one found right after it.
+	PreferredPort int      `json:"preferred_port,omitempty"`
+	Addresses     []string `json:"addresses"`
+	LocalSend     bool     `json:"localsend"`
+	Multicast     bool     `json:"multicast"`
+	Error         string   `json:"error,omitempty"`
+	ConfigPath    string   `json:"config_path"`
 	// Receiving is false when who_can_send is "nobody".
 	Receiving bool `json:"receiving"`
 }
@@ -339,6 +343,7 @@ func (c *Core) Status() Status {
 		Receiving: cfg.Receive.WhoCanSend != config.WhoNobody}
 	if running {
 		s.Port = c.local.Port()
+		s.PreferredPort = c.local.PreferredPort()
 		if n := c.local.n(); n != nil {
 			s.Multicast = n.MulticastOK()
 		}
@@ -445,17 +450,22 @@ func (c *Core) Favorites() map[string]DevicePrefs {
 func (c *Core) emitDevices() { c.emit("devices", c.Devices()) }
 
 // SetFavorite marks a device as favorite and/or auto-accepted.
+// Devices reached only through the server (paired, not on the local
+// network) are not in c.devices: they are known from the pairing.
 func (c *Core) SetFavorite(fp string, favorite, autoAccept bool) error {
+	paired, isPaired := c.server.pairedByFP(fp)
 	c.mu.Lock()
 	p, known := c.prefs[fp]
 	d := c.devices[fp]
-	if d == nil && !known {
+	if d == nil && !known && !isPaired {
 		c.mu.Unlock()
 		return errors.New("aparelho desconhecido")
 	}
 	if d != nil {
 		p.Alias, p.DeviceType = d.Alias, d.DeviceType
 		d.Favorite, d.AutoAccept = favorite, autoAccept
+	} else if isPaired {
+		p.Alias, p.DeviceType = paired.Name, localsend.NormalizedType(paired.Kind)
 	}
 	p.Favorite, p.AutoAccept = favorite, autoAccept
 	if !favorite && !autoAccept {
@@ -722,7 +732,9 @@ func (c *Core) incoming(ctx context.Context, req Request, message *string, trust
 			return 403, nil, ""
 		}
 		if a.always && req.Peer.Fingerprint != "" {
-			_ = c.SetFavorite(req.Peer.Fingerprint, true, true)
+			if err := c.SetFavorite(req.Peer.Fingerprint, true, true); err != nil {
+				log.Printf("sempre aceitar %s: %v", req.Peer.Fingerprint, err)
+			}
 		}
 		ids := all
 		if len(a.files) > 0 {

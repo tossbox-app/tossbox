@@ -371,8 +371,10 @@ class Controller(QObject):
     def _set_fav(self, fp, fav, auto):
         try:
             self.client.set_favorite(fp, fav, auto)
-        except Exception:
-            pass
+        except api.ApiError as e:
+            QMessageBox.warning(self.window, tr("app.name"), e.message)
+        except OSError as e:
+            QMessageBox.warning(self.window, tr("app.name"), str(e))
 
     def _pick_device(self):
         devs = self.state.devices

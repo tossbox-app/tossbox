@@ -126,4 +126,6 @@
     <string name="err_wrong_key">The server answered with another device: pairing undone</string>
     <string name="err_bad_link">This is not a Tossbox pairing code</string>
     <string name="start_error">The local network did not start: %1$s</string>
+    <string name="port_fallback">Port %1$d is in use by another app (maybe LocalSend is open). Tossbox is using port %2$d.</string>
+    <string name="err_port_busy">The local network did not start: port %1$d and the next ones are in use by another app. Close LocalSend (or the app using the port) and open Tossbox again.</string>
 </resources>

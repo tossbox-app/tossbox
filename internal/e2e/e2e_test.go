@@ -60,9 +60,15 @@ func start(t *testing.T, name string, mcast int) *instance {
 
 func startWith(t *testing.T, name string, mcast int, tune func(*core.Options)) *instance {
 	t.Helper()
+	return startOn(t, name, mcast, freePort(t), tune)
+}
+
+// startOn starts an instance configured for the TCP port port; in.port is
+// the port it really uses (another one when port is taken).
+func startOn(t *testing.T, name string, mcast, port int, tune func(*core.Options)) *instance {
+	t.Helper()
 	base := t.TempDir()
 	recv := filepath.Join(base, "Recebidos")
-	port := freePort(t)
 	cfg := config.Default()
 	cfg.Device.Name = name
 	cfg.Receive.Folder = recv
@@ -103,6 +109,9 @@ func startWith(t *testing.T, name string, mcast int, tune func(*core.Options)) *
 		c.Close()
 		os.RemoveAll(rdir)
 	})
+	if p := c.Status().Port; p != 0 {
+		in.port = p
+	}
 	go in.readEvents()
 	return in
 }
@@ -392,4 +401,62 @@ func TestMulticastFindsEachOther(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	t.Fatal("instances did not discover each other")
+}
+
+// The configured port is taken (by the official LocalSend app, say): the
+// core falls back to a free port right after it, says so in the status,
+// announces the real port, and others still find it and send to it.
+func TestPortTakenFallsBack(t *testing.T) {
+	busy, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer busy.Close()
+	taken := busy.Addr().(*net.TCPAddr).Port
+	mc := freeUDP(t)
+	a := startOn(t, "Celular", mc, taken, nil)
+	st := a.core.Status()
+	if st.Error != "" || !st.LocalSend {
+		t.Fatalf("status %+v", st)
+	}
+	if st.Port == taken || st.Port < taken+1 || st.Port > taken+10 || st.PreferredPort != taken {
+		t.Fatalf("port %d preferred %d (taken %d)", st.Port, st.PreferredPort, taken)
+	}
+	b := start(t, "Notebook", mc)
+	if b.core.Status().PreferredPort != 0 {
+		t.Fatal("free port reported as a fallback")
+	}
+	if !b.core.Status().Multicast {
+		link(t, b, a)
+	} else {
+		deadline := time.Now().Add(8 * time.Second)
+		for len(b.core.Devices()) == 0 && time.Now().Before(deadline) {
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+	devs := b.core.Devices()
+	if len(devs) == 0 || devs[0].Fingerprint != a.core.Fingerprint() || devs[0].Port != st.Port {
+		t.Fatalf("b sees %+v, want port %d", devs, st.Port)
+	}
+	var r map[string]string
+	if code := b.do("POST", "/v1/send", map[string]any{"device": a.core.Fingerprint(), "text": "oi"}, &r); code != 200 {
+		t.Fatalf("send: %d %v", code, r)
+	}
+	a.waitEvent("message", nil)
+}
+
+// Changing the settings restarts the local network: the new server must
+// bind the same port again, not fall back because the old one lingers.
+func TestRestartKeepsPort(t *testing.T) {
+	a := start(t, "A", freeUDP(t))
+	for i := 0; i < 5; i++ {
+		cfg := a.core.Config()
+		cfg.Network.HTTPS = !cfg.Network.HTTPS
+		if err := a.core.UpdateConfig(cfg); err != nil {
+			t.Fatal(err)
+		}
+		if st := a.core.Status(); st.Port != a.port || st.PreferredPort != 0 {
+			t.Fatalf("restart %d: port %d preferred %d, want %d", i, st.Port, st.PreferredPort, a.port)
+		}
+	}
 }

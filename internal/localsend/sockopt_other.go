@@ -20,3 +20,5 @@ func joinGroup(conn *net.UDPConn, group, ifaddr net.IP) error {
 func senderControl(ifaddr net.IP) func(string, string, syscall.RawConn) error {
 	return func(string, string, syscall.RawConn) error { return nil }
 }
+
+func reuseAddrOnly(network, address string, c syscall.RawConn) error { return nil }

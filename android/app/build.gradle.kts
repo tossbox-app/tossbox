@@ -7,7 +7,7 @@ plugins {
 
 // Versão do app Android (a do núcleo Go fica em internal/core).
 val tossboxVersion = "0.4.0-alpha"
-val tossboxVersionCode = 400 // MAIOR*10000 + MENOR*100 + CORREÇÃO
+val tossboxVersionCode = 401 // MAIOR*10000 + MENOR*100 + CORREÇÃO (+1 numa recompilação da mesma versão de testes)
 
 // Chave de assinatura: fora do repositório. Sem ela, o APK sai com a chave
 // de depuração. Formato do arquivo: storeFile, storePassword, keyAlias, keyPassword.

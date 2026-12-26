@@ -24,6 +24,17 @@ alternativas, como o F-Droid; no iPhone, o app web) e só depois a 1.0 estável.
 - Núcleo: as interfaces de rede são lidas de um jeito que funciona no Android 11+, e os arquivos a enviar podem
   vir de outra fonte além de um caminho (usado pelo app Android). Nada muda no app para Linux.
 
+### Correções (núcleo, valem para o computador e o Android)
+- **Porta ocupada:** se a porta 53317 já está em uso (por exemplo, pelo app oficial do LocalSend aberto no
+  mesmo aparelho), o Tossbox usa a primeira livre entre as 10 seguintes e anuncia essa porta, para os outros
+  aparelhos o encontrarem. O status mostra a porta em uso (`port`) e a configurada (`preferred_port`); o app
+  Android avisa sem bloquear e, só se nenhuma porta servir, mostra o erro com a dica de fechar o LocalSend. O
+  multicast continua dividindo a porta com o LocalSend. Ao reiniciar a rede local, a porta antiga é fechada
+  antes de abrir de novo.
+- **"Sempre aceitar deste aparelho"** agora fica salvo também para aparelhos que só aparecem pelo servidor
+  (antes o pedido era recusado com "aparelho desconhecido" sem aviso); no computador, um erro ao marcar
+  aparece na tela.
+
 ## 0.3.0-alpha — 26 de dezembro de 2026
 
 Pré-lançamento. Inclui tudo da 0.2.0-alpha, que não teve pacote próprio. **O servidor auto-hospedado e o app

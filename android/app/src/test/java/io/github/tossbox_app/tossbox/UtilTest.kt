@@ -25,6 +25,10 @@ class UtilTest {
         assertEquals("", Util.errorCode("aparelho não está por perto"))
         assertEquals("", Util.errorCode("Get \"https://x\": dial tcp: timeout"))
         assertEquals("", Util.errorCode(null))
+        val busy = "port_busy: as portas 53317 a 53327 estão em uso por outro app (talvez o LocalSend aberto): listen tcp :53317: bind: address already in use"
+        assertEquals("port_busy", Util.errorCode(busy))
+        assertEquals(53317, Util.firstNumber(busy))
+        assertEquals(null, Util.firstNumber("sem número"))
     }
 
     @Test

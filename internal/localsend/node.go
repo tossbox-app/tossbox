@@ -81,12 +81,16 @@ func SelfTossbox() *TossboxInfo {
 
 // Start opens the server and multicast discovery and announces us.
 func (n *Node) Start() error {
+	if n.cancel != nil {
+		return errors.New("rede local já ligada")
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	n.cancel = cancel
 	n.Client = &Client{ID: n.ID, Self: n.Self, RetryDelay: n.Opts.RetryDelay, ResumeAttempts: n.Opts.ResumeAttempts}
 	n.Server = &Server{Self: n.Self, Settings: n.Settings, Handler: n.Handler, ID: n.ID, HTTPS: n.Opts.HTTPS}
 	if err := n.Server.Listen(n.Opts.Port); err != nil {
 		cancel()
+		n.cancel = nil
 		return err
 	}
 	go n.Server.Serve()
@@ -113,6 +117,12 @@ func (n *Node) Stop() {
 	if n.Server != nil {
 		n.Server.Close()
 	}
+}
+
+// PortFallback reports whether the configured port was taken and the
+// server listens on another one (Server.Port).
+func (n *Node) PortFallback() bool {
+	return n.Server != nil && n.Server.ln != nil && n.Opts.Port != 0 && n.Server.Port() != n.Opts.Port
 }
 
 // MulticastOK reports whether multicast discovery is running.

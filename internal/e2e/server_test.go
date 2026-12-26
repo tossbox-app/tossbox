@@ -3,6 +3,7 @@ package e2e
 import (
 	"net"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -237,4 +238,66 @@ func TestServerFallbackFromLAN(t *testing.T) {
 	if d.Route != "localsend" || !d.Paired {
 		t.Fatalf("device %+v", d)
 	}
+}
+
+// "Always accept from this device" for a device reached only through the
+// server (it is not on the local network): from the request dialog and
+// from the device menu. It must be saved and accept the next transfer.
+func TestAlwaysAcceptServerOnlyDevice(t *testing.T) {
+	ip := hostIP(t)
+	turnAddr := startTURN(t, ip, "segredo")
+	srv, url := startTossboxServer(t, turnAddr, "segredo")
+	a := startRemote(t, "Celular do João", false)
+	b := startRemote(t, "Notebook da Maria", false)
+	a.setLAN(false)
+	b.setLAN(false)
+	pairThroughServer(t, srv, url, b, a)
+	if d := b.waitDevice(t, a.core.Fingerprint()); d.Route != "server" || d.AutoAccept {
+		t.Fatalf("device %+v", d)
+	}
+	src := t.TempDir()
+	saved := func(want bool) {
+		t.Helper()
+		var favs map[string]core.DevicePrefs
+		b.do("GET", "/v1/favorites", nil, &favs)
+		p, ok := favs[a.core.Fingerprint()]
+		if ok != want || (want && (!p.AutoAccept || p.Alias != "Celular do João")) {
+			t.Fatalf("favorites %+v", favs)
+		}
+		raw, _ := os.ReadFile(filepath.Join(filepath.Dir(b.core.ConfigPath()), "devices.json"))
+		if strings.Contains(string(raw), a.core.Fingerprint()) != want {
+			t.Fatalf("devices.json: %s", raw)
+		}
+	}
+	sendAuto := func(name string) {
+		t.Helper()
+		f, _ := randomFile(t, src, name, 50_000)
+		var r map[string]string
+		a.do("POST", "/v1/send", map[string]any{"device": b.core.Fingerprint(), "files": []string{f}}, &r)
+		a.waitTransfer(r["id"], core.StateDone)
+	}
+
+	// 1. The request dialog's switch.
+	f, _ := randomFile(t, src, "primeiro.bin", 50_000)
+	var r map[string]string
+	a.do("POST", "/v1/send", map[string]any{"device": b.core.Fingerprint(), "files": []string{f}}, &r)
+	req := b.waitEvent("request", nil)
+	b.do("POST", "/v1/requests/"+req["id"].(string)+"/decision", map[string]any{"accept": true, "always": true}, nil)
+	a.waitTransfer(r["id"], core.StateDone)
+	saved(true)
+	sendAuto("segundo.bin") // no request this time: it would time out
+
+	// 2. The device menu: off, then on again.
+	if code := b.do("PUT", "/v1/devices/"+a.core.Fingerprint()+"/favorite", map[string]bool{"favorite": false, "auto_accept": false}, nil); code != 200 {
+		t.Fatalf("unset %d", code)
+	}
+	saved(false)
+	if code := b.do("PUT", "/v1/devices/"+a.core.Fingerprint()+"/favorite", map[string]bool{"favorite": true, "auto_accept": true}, nil); code != 200 {
+		t.Fatalf("set %d", code)
+	}
+	saved(true)
+	if d := b.waitDevice(t, a.core.Fingerprint()); !d.AutoAccept || !d.Favorite {
+		t.Fatalf("device %+v", d)
+	}
+	sendAuto("terceiro.bin")
 }

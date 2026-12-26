@@ -180,9 +180,48 @@ type pinAttempt struct {
 
 const maxPINAttempts = 3
 
-// Listen opens the TCP port. Call Serve afterwards.
-func (s *Server) Listen(port int) error {
+// PortFallback is how many ports after the configured one Listen tries
+// when it is taken (often by the official LocalSend app on the same
+// device). Peers learn the port in use from our announcements.
+const PortFallback = 10
+
+// PortBusyError: the configured port and the PortFallback after it are
+// all in use. The text starts with the code "port_busy".
+type PortBusyError struct {
+	Port int
+	Err  error
+}
+
+func (e *PortBusyError) Error() string {
+	return fmt.Sprintf("port_busy: as portas %d a %d estão em uso por outro app (talvez o LocalSend aberto): %v",
+		e.Port, e.Port+PortFallback, e.Err)
+}
+
+func (e *PortBusyError) Unwrap() error { return e.Err }
+
+// listenTCP opens port, or the first free one of the PortFallback after
+// it. Port 0 picks any free port.
+func listenTCP(port int) (net.Listener, error) {
 	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
+	if err == nil || port == 0 {
+		return ln, err
+	}
+	first := err
+	for p := port + 1; p <= port+PortFallback && p <= 65535; p++ {
+		if ln, err := net.Listen("tcp", fmt.Sprintf(":%d", p)); err == nil {
+			return ln, nil
+		}
+	}
+	return nil, &PortBusyError{Port: port, Err: first}
+}
+
+// Listen opens the TCP port (or a free one right after it, see
+// PortFallback). Call Serve afterwards; Port tells the port in use.
+func (s *Server) Listen(port int) error {
+	if s.ln != nil {
+		return errors.New("servidor já está ouvindo")
+	}
+	ln, err := listenTCP(port)
 	if err != nil {
 		return err
 	}
@@ -233,6 +272,9 @@ func (s *Server) Serve() error {
 
 // Close stops the server and cancels any session.
 func (s *Server) Close() error {
+	if s.srv == nil {
+		return nil
+	}
 	s.mu.Lock()
 	if s.session != nil {
 		s.session.cancel()
@@ -245,7 +287,11 @@ func (s *Server) Close() error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	return s.srv.Shutdown(ctx)
+	err := s.srv.Shutdown(ctx)
+	// Shutdown only closes listeners Serve already took: close ours too,
+	// so a restart right after Close can bind the same port again.
+	_ = s.ln.Close()
+	return err
 }
 
 // CancelSession cancels an incoming session by id (user action). It

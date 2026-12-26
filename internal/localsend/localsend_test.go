@@ -7,7 +7,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -474,4 +476,207 @@ func TestMulticastDiscoveryLoopback(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	t.Fatal("devices did not find each other over multicast")
+}
+
+// holdPorts listens on n consecutive TCP ports and returns the first.
+func holdPorts(t *testing.T, n int) int {
+	t.Helper()
+	for try := 0; try < 50; try++ {
+		l, err := net.Listen("tcp", ":0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		base := l.Addr().(*net.TCPAddr).Port
+		held := []net.Listener{l}
+		for p := base + 1; p < base+n && p <= 65535; p++ {
+			l, err := net.Listen("tcp", fmt.Sprintf(":%d", p))
+			if err != nil {
+				break
+			}
+			held = append(held, l)
+		}
+		if len(held) == n {
+			t.Cleanup(func() {
+				for _, l := range held {
+					l.Close()
+				}
+			})
+			return base
+		}
+		for _, l := range held {
+			l.Close()
+		}
+	}
+	t.Skip("no run of free ports")
+	return 0
+}
+
+func TestPortFallbackAnnouncesRealPort(t *testing.T) {
+	taken := holdPorts(t, 1)
+	ha, hb := newFake(), newFake()
+	id, _ := identity.Ephemeral()
+	a := &Node{
+		Opts:     Options{Port: taken, MulticastPort: freeUDPPort(t), MulticastGroup: "224.0.0.167", HTTPS: true, IncludeLoopback: true},
+		ID:       id,
+		Alias:    func() string { return "A" },
+		Settings: func() ServerSettings { return ServerSettings{} },
+		Handler:  ha,
+	}
+	if err := a.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(a.Stop)
+	got := a.Server.Port()
+	if got <= taken || got > taken+PortFallback || !a.PortFallback() {
+		t.Fatalf("port %d (taken %d), fallback %v", got, taken, a.PortFallback())
+	}
+	if a.Self().Port != got {
+		t.Fatalf("announces %d, listens on %d", a.Self().Port, got)
+	}
+	if err := a.Start(); err == nil {
+		t.Fatal("second Start bound again")
+	}
+	// Our register request (the answer to an announcement) carries the
+	// real port, so the other side connects back to it.
+	b := newNode(t, "B", hb, "")
+	if _, err := a.Client.Register(context.Background(), "https", "127.0.0.1", b.Server.Port(), b.ID.Fingerprint); err != nil {
+		t.Fatal(err)
+	}
+	hb.mu.Lock()
+	seen := hb.peers[a.ID.Fingerprint]
+	hb.mu.Unlock()
+	if seen.Port != got {
+		t.Fatalf("b learned port %d, want %d", seen.Port, got)
+	}
+	// And b reaches a there (the info endpoint answers).
+	resp, err := b.Client.transport(a.ID.Fingerprint).RoundTrip(mustReq(t, "https://127.0.0.1:"+fmt.Sprint(got)+apiPrefix+"info"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var info DeviceInfo
+	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil || info.Fingerprint != a.ID.Fingerprint {
+		t.Fatalf("info %+v %v", info, err)
+	}
+}
+
+func mustReq(t *testing.T, u string) *http.Request {
+	r, err := http.NewRequest(http.MethodGet, u, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func TestPortBusyEverywhere(t *testing.T) {
+	base := holdPorts(t, PortFallback+1)
+	id, _ := identity.Ephemeral()
+	n := &Node{
+		Opts:     Options{Port: base, MulticastPort: freeUDPPort(t), MulticastGroup: "224.0.0.167", HTTPS: true, IncludeLoopback: true},
+		ID:       id,
+		Alias:    func() string { return "A" },
+		Settings: func() ServerSettings { return ServerSettings{} },
+		Handler:  newFake(),
+	}
+	err := n.Start()
+	var pb *PortBusyError
+	if !errors.As(err, &pb) || pb.Port != base || !strings.HasPrefix(err.Error(), "port_busy:") {
+		t.Fatalf("err %v", err)
+	}
+	n.Stop() // must not panic
+}
+
+func TestStopFreesPortRightAway(t *testing.T) {
+	l, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := l.Addr().(*net.TCPAddr).Port
+	l.Close()
+	for i := 0; i < 20; i++ {
+		id, _ := identity.Ephemeral()
+		n := &Node{
+			Opts:     Options{Port: port, MulticastPort: freeUDPPort(t), MulticastGroup: "224.0.0.167", HTTPS: i%2 == 0},
+			ID:       id,
+			Alias:    func() string { return "A" },
+			Settings: func() ServerSettings { return ServerSettings{} },
+			Handler:  newFake(),
+		}
+		if err := n.Start(); err != nil {
+			t.Fatal(err)
+		}
+		if n.Server.Port() != port {
+			t.Fatalf("round %d: port %d, want %d (old listener still open)", i, n.Server.Port(), port)
+		}
+		n.Stop()
+	}
+}
+
+// The official LocalSend app binds the multicast port with SO_REUSEADDR
+// (Dart's default). Both must bind it and both must hear announcements.
+func TestMulticastSharedWithAnotherApp(t *testing.T) {
+	port := freeUDPPort(t)
+	lc := net.ListenConfig{Control: reuseAddrOnly}
+	other, err := lc.ListenPacket(context.Background(), "udp4", fmt.Sprintf("0.0.0.0:%d", port))
+	if err != nil {
+		t.Skip("SO_REUSEADDR not available: ", err)
+	}
+	defer other.Close()
+	oc := other.(*net.UDPConn)
+	joined := false
+	for _, ip := range localIPv4(true) {
+		if joinGroup(oc, net.ParseIP("224.0.0.167"), ip) == nil {
+			joined = true
+		}
+	}
+	if !joined {
+		t.Skip("multicast not available here")
+	}
+	ha, hb := newFake(), newFake()
+	mk := func(alias string, h *fakeHandler) *Node {
+		id, _ := identity.Ephemeral()
+		n := &Node{
+			Opts:     Options{Port: 0, MulticastPort: port, MulticastGroup: "224.0.0.167", HTTPS: true, IncludeLoopback: true},
+			ID:       id,
+			Alias:    func() string { return alias },
+			Settings: func() ServerSettings { return ServerSettings{} },
+			Handler:  h,
+		}
+		if err := n.Start(); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(n.Stop)
+		return n
+	}
+	a := mk("A", ha)
+	if !a.MulticastOK() {
+		t.Fatal("multicast port not shared with the other app")
+	}
+	b := mk("B", hb)
+	// The other app hears our announcement.
+	oc.SetReadDeadline(time.Now().Add(5 * time.Second))
+	buf := make([]byte, 64<<10)
+	heard := false
+	for !heard {
+		n, _, err := oc.ReadFrom(buf)
+		if err != nil {
+			t.Fatal("the other app heard nothing: ", err)
+		}
+		var d DeviceInfo
+		if json.Unmarshal(buf[:n], &d) == nil && (d.Fingerprint == a.ID.Fingerprint || d.Fingerprint == b.ID.Fingerprint) {
+			heard = true
+		}
+	}
+	// And we still hear each other.
+	deadline := time.Now().Add(6 * time.Second)
+	for time.Now().Before(deadline) {
+		ha.mu.Lock()
+		_, ok := ha.peers[b.ID.Fingerprint]
+		ha.mu.Unlock()
+		if ok {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("A did not hear B while sharing the port")
 }

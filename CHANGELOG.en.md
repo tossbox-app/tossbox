@@ -24,6 +24,15 @@ stores such as F-Droid; on iPhone, the web app) and only then 1.0 stable.
 - Core: network interfaces are read in a way that works on Android 11+, and files to send can come from a
   source other than a path (used by the Android app). Nothing changes in the Linux app.
 
+### Fixes (core, for both the desktop and Android)
+- **Port in use:** if port 53317 is taken (for example by the official LocalSend app open on the same
+  device), Tossbox uses the first free one of the next 10 and announces it, so other devices find it. The
+  status shows the port in use (`port`) and the configured one (`preferred_port`); the Android app shows a
+  non-blocking note and, only if no port works, the error with a hint to close LocalSend. Multicast still
+  shares its port with LocalSend. Restarting the local network closes the old port before opening it again.
+- **"Always accept from this device"** is now saved for devices seen only through the server too (it used to
+  fail with "unknown device" silently); on the desktop an error while setting it is shown.
+
 ## 0.3.0-alpha — December 26, 2026
 
 Pre-release. It includes everything from 0.2.0-alpha, which had no package of its own. **The self-hosted

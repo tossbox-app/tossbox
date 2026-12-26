@@ -108,6 +108,8 @@ data class Status(
     val multicast: Boolean,
     val error: String,
     val receiving: Boolean,
+    /** Porta configurada quando outro app a ocupava e [port] é a seguinte livre; 0 se não. */
+    val preferredPort: Int = 0,
 ) {
     companion object {
         val EMPTY = Status("", "", "", 0, emptyList(), false, false, "", false)
@@ -193,6 +195,7 @@ object Json {
         version = o.str("version"), name = o.str("name"), fingerprint = o.str("fingerprint"), port = o.optInt("port"),
         addresses = strings(o.optJSONArray("addresses")), localSend = o.optBoolean("localsend"),
         multicast = o.optBoolean("multicast"), error = o.str("error"), receiving = o.optBoolean("receiving"),
+        preferredPort = o.optInt("preferred_port"),
     )
 
     fun status(s: String) = status(JSONObject(s))

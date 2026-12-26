@@ -69,3 +69,16 @@ func senderControl(ifaddr net.IP) func(string, string, syscall.RawConn) error {
 		return serr
 	}
 }
+
+// reuseAddrOnly sets only SO_REUSEADDR, as Dart (the official LocalSend
+// app) does by default; used by tests.
+func reuseAddrOnly(network, address string, c syscall.RawConn) error {
+	var serr error
+	err := c.Control(func(fd uintptr) {
+		serr = syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_REUSEADDR, 1)
+	})
+	if err != nil {
+		return err
+	}
+	return serr
+}
