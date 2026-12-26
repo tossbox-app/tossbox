@@ -13,18 +13,21 @@ const Version = "0.1.0-alpha"
 
 // Device is a nearby device.
 type Device struct {
-	Fingerprint string    `json:"fingerprint"`
-	Alias       string    `json:"alias"`
-	DeviceModel string    `json:"device_model"`
-	DeviceType  string    `json:"device_type"`
-	IP          string    `json:"ip"`
-	Port        int       `json:"port"`
-	Protocol    string    `json:"protocol"`
-	Verified    bool      `json:"verified"`
-	Route       string    `json:"route"` // "localsend" (0.1); "server" from 0.2
-	LastSeen    time.Time `json:"last_seen"`
-	Favorite    bool      `json:"favorite"`
-	AutoAccept  bool      `json:"auto_accept"`
+	Fingerprint string `json:"fingerprint"`
+	Alias       string `json:"alias"`
+	DeviceModel string `json:"device_model"`
+	DeviceType  string `json:"device_type"`
+	IP          string `json:"ip"`
+	Port        int    `json:"port"`
+	Protocol    string `json:"protocol"`
+	Verified    bool   `json:"verified"`
+	Route       string `json:"route"` // "localsend" (0.1); "server" from 0.2
+	// Features are the Tossbox extensions the device announced (empty for
+	// LocalSend apps), e.g. "resume".
+	Features   []string  `json:"features,omitempty"`
+	LastSeen   time.Time `json:"last_seen"`
+	Favorite   bool      `json:"favorite"`
+	AutoAccept bool      `json:"auto_accept"`
 }
 
 // DevicePrefs is what we remember about a device across runs.

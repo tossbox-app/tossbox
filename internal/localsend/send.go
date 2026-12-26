@@ -2,6 +2,8 @@ package localsend
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"io/fs"
@@ -173,15 +175,51 @@ func (c *Client) Send(ctx context.Context, p Peer, items []SendItem, pin string,
 		_ = c.Cancel(cctx, p, resp.SessionID)
 	}
 
+	// Another Tossbox can take the rest of a file that stopped halfway, so
+	// it is worth retrying a few times with a pause; LocalSend gets one
+	// immediate retry from the start, as before.
+	resume := p.Info.HasFeature(FeatureResume)
+	attempts := 2
+	if resume {
+		attempts = c.ResumeAttempts
+		if attempts <= 0 {
+			attempts = 6
+		}
+	}
+	delay := c.RetryDelay
+	if delay <= 0 {
+		delay = 500 * time.Millisecond
+	}
+
 	for _, id := range ids {
 		f := byID[id]
 		var err error
-		for attempt := 0; attempt < 2; attempt++ {
-			var base int64
+		wait := delay
+		for attempt := 0; attempt < attempts; attempt++ {
+			if attempt > 0 && resume {
+				select {
+				case <-ctx.Done():
+				case <-time.After(wait):
+				}
+				if wait *= 2; wait > 4*time.Second {
+					wait = 4 * time.Second
+				}
+			}
+			if ctx.Err() != nil {
+				err = ctx.Err()
+				break
+			}
 			mu.Lock()
-			base = sent
+			base := sent
 			mu.Unlock()
-			err = c.uploadOne(ctx, p, resp.SessionID, id, resp.Files[id], f, func(n int) {
+			var offset int64
+			err = c.uploadOne(ctx, p, resp.SessionID, id, resp.Files[id], f, resume, func(off int64) {
+				offset = off
+				mu.Lock()
+				sent += off
+				report(f.dto.FileName, true)
+				mu.Unlock()
+			}, func(n int) {
 				mu.Lock()
 				sent += int64(n)
 				report(f.dto.FileName, false)
@@ -194,16 +232,23 @@ func (c *Client) Send(ctx context.Context, p Peer, items []SendItem, pin string,
 			sent = base
 			mu.Unlock()
 			var se *StatusError
-			if ctx.Err() != nil || errors.As(err, &se) {
-				break // cancelled, or the receiver refused: retrying won't help
+			if ctx.Err() != nil {
+				break
+			}
+			if errors.As(err, &se) {
+				// A resumed upload the receiver could not match starts
+				// over; any other refusal is final.
+				if resume && offset > 0 && (se.Code == 416 || se.Code == 422) {
+					continue
+				}
+				break
 			}
 		}
 		if err != nil {
+			cancelRemote()
 			if ctx.Err() != nil {
-				cancelRemote()
 				return ctx.Err()
 			}
-			cancelRemote()
 			return err
 		}
 		mu.Lock()
@@ -215,17 +260,36 @@ func (c *Client) Send(ctx context.Context, p Peer, items []SendItem, pin string,
 	return nil
 }
 
-func (c *Client) uploadOne(ctx context.Context, p Peer, session, id, token string, f outFile, count func(int)) error {
-	var r io.Reader
+// uploadOne sends one file. With resume, it first asks the receiver how
+// much it already has and, if those bytes match ours, sends only the rest
+// (started is told the offset used).
+func (c *Client) uploadOne(ctx context.Context, p Peer, session, id, token string, f outFile, resume bool, started func(int64), count func(int)) error {
 	if f.path == "" {
-		r = strings.NewReader(string(f.data))
-	} else {
-		fh, err := os.Open(f.path)
-		if err != nil {
-			return err
-		}
-		defer fh.Close()
-		r = fh
+		started(0)
+		return c.Upload(ctx, p, session, id, token, &countingReader{r: strings.NewReader(string(f.data)), fn: count}, f.dto.Size)
 	}
-	return c.Upload(ctx, p, session, id, token, &countingReader{r: r, fn: count}, f.dto.Size)
+	fh, err := os.Open(f.path)
+	if err != nil {
+		return err
+	}
+	defer fh.Close()
+	if !resume {
+		started(0)
+		return c.Upload(ctx, p, session, id, token, &countingReader{r: fh, fn: count}, f.dto.Size)
+	}
+	h := sha256.New()
+	var offset int64
+	if ri, err := c.ResumeOffset(ctx, p, session, id, token); err == nil && ri.Offset > 0 && ri.Offset < f.dto.Size {
+		if _, err := io.CopyN(h, fh, ri.Offset); err == nil && strings.EqualFold(hex.EncodeToString(h.Sum(nil)), ri.SHA256) {
+			offset = ri.Offset
+		} else {
+			h.Reset()
+			if _, err := fh.Seek(0, io.SeekStart); err != nil {
+				return err
+			}
+		}
+	}
+	started(offset)
+	body := io.TeeReader(&countingReader{r: io.LimitReader(fh, f.dto.Size-offset), fn: count}, h)
+	return c.upload(ctx, p, session, id, token, body, f.dto.Size-offset, offset, func() string { return hex.EncodeToString(h.Sum(nil)) })
 }

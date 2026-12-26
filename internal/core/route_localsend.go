@@ -37,6 +37,8 @@ func (r *localRoute) Start() error {
 			HTTPS:           cfg.Network.HTTPS,
 			IncludeLoopback: r.c.opts.IncludeLoopback,
 			ScanPort:        cfg.Network.MulticastPort,
+			RetryDelay:      r.c.opts.RetryDelay,
+			ResumeAttempts:  r.c.opts.ResumeAttempts,
 		},
 		ID:    r.c.id,
 		Alias: func() string { return r.c.cfg.Get().Device.Name },
@@ -131,7 +133,11 @@ func (r *localRoute) Alive(ctx context.Context, d Device) bool {
 }
 
 func peerOf(d Device) localsend.Peer {
-	return localsend.Peer{IP: d.IP, Port: d.Port, Protocol: d.Protocol, Fingerprint: d.Fingerprint}
+	p := localsend.Peer{IP: d.IP, Port: d.Port, Protocol: d.Protocol, Fingerprint: d.Fingerprint}
+	if len(d.Features) > 0 {
+		p.Info.Tossbox = &localsend.TossboxInfo{Features: d.Features}
+	}
+	return p
 }
 
 func (r *localRoute) Send(ctx context.Context, d Device, items []SendItem, pin string, progress func(Progress)) error {
@@ -177,6 +183,7 @@ func deviceFromPeer(p localsend.Peer, route string) Device {
 		Protocol:    p.Protocol,
 		Verified:    p.Verified,
 		Route:       route,
+		Features:    p.Info.Features(),
 		LastSeen:    time.Now(),
 	}
 }

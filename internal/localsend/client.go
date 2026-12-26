@@ -42,6 +42,11 @@ func (e *StatusError) Error() string {
 type Client struct {
 	ID   *identity.Identity
 	Self func() DeviceInfo // includes our port and protocol
+	// ResumeAttempts is how many times a file is tried with a peer that
+	// can resume (0: 6). RetryDelay is the first wait between tries
+	// (0: 500 ms), doubled each time up to 4 s.
+	ResumeAttempts int
+	RetryDelay     time.Duration
 
 	mu         sync.Mutex
 	transports map[string]*http.Transport
@@ -190,14 +195,31 @@ func (c *Client) PrepareUpload(ctx context.Context, p Peer, files map[string]Fil
 
 // Upload sends one file's bytes.
 func (c *Client) Upload(ctx context.Context, p Peer, sessionID, fileID, token string, body io.Reader, size int64) error {
+	return c.upload(ctx, p, sessionID, fileID, token, body, size, 0, nil)
+}
+
+// upload sends size bytes of a file starting at offset. With sum set
+// (Tossbox peers), the request is chunked and ends with the SHA-256 of the
+// whole file in a trailer; sum must be called only after body is drained.
+func (c *Client) upload(ctx context.Context, p Peer, sessionID, fileID, token string, body io.Reader, size, offset int64, sum func() string) error {
 	q := url.Values{"sessionId": {sessionID}, "fileId": {fileID}, "token": {token}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL(p.Protocol, p.IP, p.Port)+"upload?"+q.Encode(), body)
+	if offset > 0 {
+		q.Set("offset", fmt.Sprint(offset))
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL(p.Protocol, p.IP, p.Port)+"upload?"+q.Encode(), nil)
 	if err != nil {
 		return err
 	}
-	req.ContentLength = size
-	if size == 0 {
+	switch {
+	case sum != nil:
+		req.Trailer = http.Header{TrailerSHA256: nil}
+		req.ContentLength = -1
+		req.Body = io.NopCloser(&trailerReader{r: body, done: func() { req.Trailer.Set(TrailerSHA256, sum()) }})
+	case size == 0:
 		req.Body = http.NoBody
+	default:
+		req.Body = io.NopCloser(body)
+		req.ContentLength = size
 	}
 	req.Header.Set("Content-Type", "application/octet-stream")
 	resp, err := (&http.Client{Transport: c.transport(p.Fingerprint)}).Do(req)
@@ -210,6 +232,44 @@ func (c *Client) Upload(ctx context.Context, p Peer, sessionID, fileID, token st
 	}
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
 	return &StatusError{resp.StatusCode, string(b)}
+}
+
+// trailerReader calls done once, when the body reaches EOF, so the trailer
+// value can be computed from everything that was read.
+type trailerReader struct {
+	r    io.Reader
+	done func()
+	shut bool
+}
+
+func (t *trailerReader) Read(b []byte) (int, error) {
+	n, err := t.r.Read(b)
+	if err == io.EOF && !t.shut {
+		t.shut = true
+		t.done()
+	}
+	return n, err
+}
+
+// ResumeOffset asks a Tossbox peer how much of a file it already has.
+func (c *Client) ResumeOffset(ctx context.Context, p Peer, sessionID, fileID, token string) (ResumeInfo, error) {
+	q := url.Values{"sessionId": {sessionID}, "fileId": {fileID}, "token": {token}}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL(p.Protocol, p.IP, p.Port)+"tossbox/resume?"+q.Encode(), nil)
+	if err != nil {
+		return ResumeInfo{}, err
+	}
+	resp, err := (&http.Client{Transport: c.transport(p.Fingerprint), Timeout: 30 * time.Second}).Do(req)
+	if err != nil {
+		return ResumeInfo{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return ResumeInfo{}, &StatusError{resp.StatusCode, string(b)}
+	}
+	var ri ResumeInfo
+	err = json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&ri)
+	return ri, err
 }
 
 // Cancel tells the peer we stopped sending.

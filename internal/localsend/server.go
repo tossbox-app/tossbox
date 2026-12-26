@@ -92,7 +92,49 @@ type recvFile struct {
 	dto    FileDTO
 	token  string
 	status int
-	cancel context.CancelFunc
+	cancel context.CancelCauseFunc
+	done   chan struct{} // closed when the active upload returns
+}
+
+// errSuperseded ends an upload whose connection the sender gave up on:
+// it came back with a new request for the same file.
+var errSuperseded = errors.New("substituído por um novo envio do mesmo arquivo")
+
+// claimFile finds the file of an upload or resume request. If an older
+// upload of the same file is still running (the sender saw the connection
+// drop before we did), it is stopped first, keeping what it received.
+// Returns with s.mu held when ok.
+func (s *Server) claimFile(r *http.Request, sid, fid, tok string) (*recvSession, *recvFile, bool) {
+	for try := 0; try < 2; try++ {
+		s.mu.Lock()
+		ss := s.session
+		if ss == nil || ss.pending || ss.id != sid || ss.ip != peerIP(r) {
+			s.mu.Unlock()
+			return nil, nil, false
+		}
+		f := ss.files[fid]
+		if f == nil || f.token != tok {
+			s.mu.Unlock()
+			return nil, nil, false
+		}
+		// A file that failed may be sent again with the same token: that
+		// is how a dropped connection is retried within the protocol.
+		if f.status == fileWaiting || f.status == fileFailed {
+			return ss, f, true
+		}
+		if f.status != fileActive || try > 0 {
+			s.mu.Unlock()
+			return nil, nil, false
+		}
+		f.cancel(errSuperseded)
+		done := f.done
+		s.mu.Unlock()
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+		}
+	}
+	return nil, nil, false
 }
 
 type recvSession struct {
@@ -119,6 +161,10 @@ type Server struct {
 	HTTPS    bool
 	// IdleTimeout ends an accepted session with no upload activity.
 	IdleTimeout time.Duration
+
+	qmu      sync.Mutex
+	queue    []ReceiveEvent
+	draining bool
 
 	mu       sync.Mutex
 	session  *recvSession
@@ -164,6 +210,7 @@ func (s *Server) Listen(port int) error {
 	mux.HandleFunc(apiPrefix+"prepare-upload", s.handlePrepareUpload)
 	mux.HandleFunc(apiPrefix+"upload", s.handleUpload)
 	mux.HandleFunc(apiPrefix+"cancel", s.handleCancel)
+	mux.HandleFunc(apiPrefix+"tossbox/resume", s.handleResume)
 	s.srv = &http.Server{
 		Handler:           mux,
 		ReadHeaderTimeout: 15 * time.Second,
@@ -278,6 +325,7 @@ func (s *Server) infoResponse() DeviceInfo {
 		DeviceType:  self.DeviceType,
 		Fingerprint: self.Fingerprint,
 		Download:    false,
+		Tossbox:     self.Tossbox,
 	}
 }
 
@@ -473,8 +521,47 @@ func (s *Server) handlePrepareUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	sess.pending = false
 	sess.folder = dec.Folder
+	go func(folder string, files map[string]*recvFile) {
+		dirs := map[string]bool{folder: true}
+		for _, f := range files {
+			if rel, err := SafeRelPath(f.dto.FileName); err == nil {
+				dirs[filepath.Dir(filepath.Join(folder, rel))] = true
+			}
+		}
+		for d := range dirs {
+			cleanStaleParts(d, StalePartAge)
+		}
+	}(dec.Folder, sess.files)
 	sess.last = time.Now()
 	writeJSON(w, http.StatusOK, resp)
+}
+
+// post queues an event for the handler. Events are delivered one at a
+// time, in order, outside s.mu ("finished" never overtakes "file_done").
+func (s *Server) post(ev ReceiveEvent) {
+	s.qmu.Lock()
+	s.queue = append(s.queue, ev)
+	start := !s.draining
+	s.draining = true
+	s.qmu.Unlock()
+	if start {
+		go s.drain()
+	}
+}
+
+func (s *Server) drain() {
+	for {
+		s.qmu.Lock()
+		if len(s.queue) == 0 {
+			s.draining = false
+			s.qmu.Unlock()
+			return
+		}
+		ev := s.queue[0]
+		s.queue = s.queue[1:]
+		s.qmu.Unlock()
+		s.emit(ev)
+	}
 }
 
 func (s *Server) emit(ev ReceiveEvent) {
@@ -492,7 +579,7 @@ func (s *Server) endLocked(kind, msg string) {
 	s.session = nil
 	ss.cancel()
 	ev := ReceiveEvent{SessionID: ss.id, Kind: kind, Bytes: ss.received, Total: ss.total, Err: msg}
-	go s.emit(ev)
+	s.post(ev)
 }
 
 func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
@@ -506,30 +593,30 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "Missing parameters")
 		return
 	}
-	s.mu.Lock()
-	ss := s.session
-	if ss == nil || ss.pending || ss.id != sid || ss.ip != peerIP(r) {
-		s.mu.Unlock()
+	var offset int64
+	if o := q.Get("offset"); o != "" {
+		if _, err := fmt.Sscan(o, &offset); err != nil || offset < 0 {
+			writeError(w, http.StatusBadRequest, "Invalid offset")
+			return
+		}
+	}
+	ss, f, ok := s.claimFile(r, sid, fid, tok)
+	if !ok {
 		writeError(w, http.StatusForbidden, "Invalid token or IP address")
 		return
 	}
-	f := ss.files[fid]
-	// A file that failed may be sent again with the same token: that is
-	// how a dropped connection resumes within the protocol.
-	if f == nil || f.token != tok || (f.status != fileWaiting && f.status != fileFailed) {
-		s.mu.Unlock()
-		writeError(w, http.StatusForbidden, "Invalid token or IP address")
-		return
-	}
-	fctx, fcancel := context.WithCancel(ss.ctx)
+	fctx, fcancel := context.WithCancelCause(ss.ctx)
+	done := make(chan struct{})
 	f.status = fileActive
 	f.cancel = fcancel
+	f.done = done
 	ss.last = time.Now()
 	folder := ss.folder
 	s.mu.Unlock()
-	defer fcancel()
+	defer close(done)
+	defer fcancel(nil)
 
-	path, n, err := s.receiveFile(fctx, r, folder, f.dto, ss)
+	path, n, err := s.receiveFile(fctx, r, folder, f.dto, ss, offset)
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -537,11 +624,14 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		f.status = fileFailed
 		ss.received -= n
-		if s.session == ss {
-			go s.emit(ReceiveEvent{SessionID: sid, Kind: "file_failed", FileID: fid, FileName: f.dto.FileName, Bytes: ss.received, Total: ss.total, Err: err.Error()})
+		if s.session == ss && context.Cause(fctx) != errSuperseded {
+			s.post(ReceiveEvent{SessionID: sid, Kind: "file_failed", FileID: fid, FileName: f.dto.FileName, Bytes: ss.received, Total: ss.total, Err: err.Error()})
 		}
 		var ce checksumError
+		var rm resumeMismatch
 		switch {
+		case errors.As(err, &rm):
+			writeError(w, http.StatusRequestedRangeNotSatisfiable, "Resume offset does not match")
 		case errors.As(err, &ce):
 			writeError(w, http.StatusUnprocessableEntity, "Checksum mismatch (sha256)")
 		case fctx.Err() != nil:
@@ -553,7 +643,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.status = fileDone
-	go s.emit(ReceiveEvent{SessionID: sid, Kind: "file_done", FileID: fid, FileName: f.dto.FileName, Path: path, Bytes: ss.received, Total: ss.total})
+	s.post(ReceiveEvent{SessionID: sid, Kind: "file_done", FileID: fid, FileName: f.dto.FileName, Path: path, Bytes: ss.received, Total: ss.total})
 	w.WriteHeader(http.StatusOK)
 	s.maybeFinishLocked(ss)
 }
@@ -597,7 +687,7 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 	}
 	p.s.mu.Unlock()
 	if emit {
-		p.s.emit(ev)
+		p.s.post(ev)
 	}
 	return n, err
 }
@@ -614,7 +704,11 @@ func (c ctxReader) Read(b []byte) (int, error) {
 	return c.r.Read(b)
 }
 
-func (s *Server) receiveFile(ctx context.Context, r *http.Request, folder string, f FileDTO, ss *recvSession) (string, int64, error) {
+// receiveFile writes one upload into a partial file and moves it into
+// place when complete. offset > 0 continues a partial file (Tossbox
+// extension). The returned count includes the offset, so a failed upload
+// takes back everything it added to the session total.
+func (s *Server) receiveFile(ctx context.Context, r *http.Request, folder string, f FileDTO, ss *recvSession, offset int64) (string, int64, error) {
 	rel, err := SafeRelPath(f.FileName)
 	if err != nil {
 		return "", 0, err
@@ -623,48 +717,104 @@ func (s *Server) receiveFile(ctx context.Context, r *http.Request, folder string
 	if !within(folder, target) {
 		return "", 0, errors.New("caminho fora da pasta de recebimento")
 	}
+	if offset > f.Size {
+		return "", 0, resumeMismatch{}
+	}
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return "", 0, err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(target), "."+filepath.Base(target)+".*.tossbox-part")
-	if err != nil {
-		return "", 0, err
-	}
-	defer func() {
-		tmp.Close()
-		os.Remove(tmp.Name())
-	}()
+	meta := metaFor(ss.peer.Fingerprint, f)
+	part, side := partPaths(filepath.Dir(target), filepath.Base(target), meta)
+	// Only another Tossbox can come back for the rest of a file.
+	keep := ss.peer.Info.HasFeature(FeatureResume)
+
 	h := sha256.New()
-	pw := &progressWriter{s: s, ss: ss, w: io.MultiWriter(tmp, h), file: f}
+	var fh *os.File
+	if offset > 0 {
+		got, err := existingPart(part, side, meta)
+		if err != nil || got.Offset < offset {
+			return "", 0, resumeMismatch{}
+		}
+		if err := os.Truncate(part, offset); err != nil {
+			return "", 0, resumeMismatch{}
+		}
+		if err := hashPrefix(part, offset, h); err != nil {
+			return "", 0, resumeMismatch{}
+		}
+		fh, err = os.OpenFile(part, os.O_WRONLY|os.O_APPEND, 0o600)
+		if err != nil {
+			return "", 0, err
+		}
+	} else {
+		fh, err = os.OpenFile(part, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+		if err != nil {
+			return "", 0, err
+		}
+		if keep {
+			writeMeta(side, meta)
+		}
+	}
+	s.mu.Lock()
+	ss.received += offset
+	s.mu.Unlock()
+
+	pw := &progressWriter{s: s, ss: ss, w: io.MultiWriter(fh, h), file: f}
+	ok := false
+	defer func() {
+		fh.Close()
+		if ok {
+			return
+		}
+		if keep && (ctx.Err() == nil || context.Cause(ctx) == errSuperseded) {
+			// Connection dropped: remember how far we got.
+			m := meta
+			m.Offset = offset + pw.n
+			m.PrefixSHA256 = hex.EncodeToString(h.Sum(nil))
+			writeMeta(side, m)
+		} else {
+			removePart(part, side)
+		}
+	}()
 	go func() { <-ctx.Done(); r.Body.Close() }()
-	n, err := io.Copy(pw, ctxReader{ctx, io.LimitReader(r.Body, f.Size+1)})
+	rest := f.Size - offset
+	n, err := io.Copy(pw, ctxReader{ctx, io.LimitReader(r.Body, rest+1)})
 	if err != nil {
 		if ctx.Err() != nil {
-			return "", pw.n, ctx.Err()
+			return "", offset + pw.n, ctx.Err()
 		}
-		return "", pw.n, err
+		return "", offset + pw.n, err
 	}
-	if n != f.Size {
-		return "", pw.n, fmt.Errorf("tamanho recebido %d diferente do anunciado %d", n, f.Size)
+	if n != rest {
+		if n > rest {
+			removePart(part, side)
+		}
+		return "", offset + pw.n, fmt.Errorf("tamanho recebido %d diferente do anunciado %d", offset+n, f.Size)
 	}
-	if want := f.Checksum(); want != "" && !strings.EqualFold(want, hex.EncodeToString(h.Sum(nil))) {
-		return "", pw.n, checksumError{}
+	want := f.Checksum()
+	if want == "" {
+		want = r.Trailer.Get(TrailerSHA256)
 	}
-	if err := tmp.Close(); err != nil {
-		return "", pw.n, err
+	if want != "" && !strings.EqualFold(want, hex.EncodeToString(h.Sum(nil))) {
+		removePart(part, side) // start over next time
+		return "", offset + pw.n, checksumError{}
+	}
+	if err := fh.Close(); err != nil {
+		return "", offset + pw.n, err
 	}
 	s.mu.Lock() // serialize name choice between parallel uploads
 	final := UniquePath(folder, rel)
-	err = os.Rename(tmp.Name(), final)
+	err = os.Rename(part, final)
 	s.mu.Unlock()
 	if err != nil {
-		return "", pw.n, err
+		return "", offset + pw.n, err
 	}
+	ok = true
+	os.Remove(side)
 	_ = os.Chmod(final, 0o644)
 	if mt, ok := f.ModifiedTime(); ok {
 		_ = os.Chtimes(final, mt, mt)
 	}
-	return final, pw.n, nil
+	return final, offset + pw.n, nil
 }
 
 func (s *Server) handleCancel(w http.ResponseWriter, r *http.Request) {

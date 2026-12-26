@@ -2,6 +2,14 @@
 
 # Changelog
 
+## In development
+
+- **Resume partial files** between two Tossbox devices: if the connection drops, sending continues where it
+  stopped, in the same session or in a new send of the same file, with a SHA-256 check at the end. With
+  LocalSend everything works as before (compatible extension, see
+  [PROTOCOLO-LOCALSEND.md](docs/PROTOCOLO-LOCALSEND.md)).
+- Receive events always arrive in order (before, "finished" could overtake the last file).
+
 ## 0.1.0-alpha — December 25, 2026
 
 First version: a Linux app that sends and receives on the local network, compatible with LocalSend.

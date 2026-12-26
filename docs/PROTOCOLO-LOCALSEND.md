@@ -94,8 +94,32 @@ Só para depuração: mesmos campos da resposta do `register`.
 `mobile`, `desktop`, `web`, `headless`, `server`. Valores desconhecidos viram `desktop`. O Tossbox se anuncia
 como `deviceType: "desktop"`, `deviceModel: "Linux"`, `version: "2.2"`, `alias` = nome do aparelho.
 
+## 8. Extensão Tossbox: retomar arquivos · Tossbox extension: resume
+
+A v2 não tem envio por faixas de bytes. Entre **dois Tossbox** (e só entre eles), um arquivo que parou no meio
+continua de onde parou. Com apps do LocalSend nada muda.
+*v2 has no byte ranges. Between two Tossbox devices only, a file that stopped halfway continues where it
+stopped; with LocalSend apps nothing changes.*
+
+1. **Capacidade · Capability.** O `info`/`register`/multicast/`prepare-upload` leva um campo extra, ignorado
+   pelos apps do LocalSend: `"tossbox": {"version": "0.2", "features": ["resume"]}`.
+2. **Parte guardada · Kept part.** O receptor grava em `.<nome>.<chave>.tossbox-part` e, ao lado,
+   `….tossbox-part.json` com o remetente, nome, tamanho, data, o `offset` recebido e o SHA-256 desses bytes
+   (`prefixSha256`). A chave vem do remetente e do arquivo, então uma sessão nova acha a parte antiga. Partes
+   abandonadas somem depois de 7 dias. Com remetentes LocalSend a parte é apagada quando falha, como antes.
+3. **Pergunta · Query.** Antes de cada envio de arquivo o remetente chama
+   `POST /api/localsend/v2/tossbox/resume?sessionId=…&fileId=…&token=…` →
+   `{"offset": 2097152, "sha256": "<hash dos primeiros offset bytes>"}` (`offset: 0` quando não há parte).
+4. **Resto · Remainder.** Se os seus primeiros `offset` bytes têm o mesmo hash, envia só o resto:
+   `POST …/upload?sessionId=…&fileId=…&token=…&offset=2097152`. Senão, envia do zero.
+   O receptor responde `416` se a parte não confere (o remetente recomeça do zero).
+5. **Conferência final · Final check.** Entre Tossbox o upload vai em *chunked* com o trailer HTTP
+   `X-Tossbox-Sha256` (hash do arquivo inteiro). O receptor confere antes de guardar; se não bater, apaga a
+   parte e responde `422`.
+6. **Novas tentativas · Retries.** Com um Tossbox, o remetente tenta até 6 vezes por arquivo, com pausas de
+   0,5 s a 4 s; com LocalSend, uma nova tentativa imediata do começo. Se o remetente volta enquanto o
+   receptor ainda acha que a conexão antiga está viva, a antiga é encerrada guardando o que chegou.
+
 ## O que o Tossbox ainda não faz · Not yet in Tossbox
 
 - Download API (seção 5) e IPv6 multicast (`ff12::167`, extensão do app oficial).
-- Retomar um arquivo pela metade: a v2 não tem envio por faixas de bytes. O Tossbox aceita reenviar um arquivo
-  que falhou na mesma sessão (mesmo token) e o remetente tenta de novo uma vez.

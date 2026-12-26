@@ -34,6 +34,9 @@ type DeviceInfo struct {
 	// the protocol v1 name of the same flag, still sent by older apps.
 	Announce     *bool `json:"announce,omitempty"`
 	Announcement *bool `json:"announcement,omitempty"`
+	// Tossbox is our extension (ignored by LocalSend apps): it tells
+	// another Tossbox which extra features we support.
+	Tossbox *TossboxInfo `json:"tossbox,omitempty"`
 }
 
 // IsAnnouncement reports whether a multicast message asks for a response.

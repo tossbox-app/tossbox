@@ -55,6 +55,11 @@ func freeUDP(t *testing.T) int {
 
 func start(t *testing.T, name string, mcast int) *instance {
 	t.Helper()
+	return startWith(t, name, mcast, nil)
+}
+
+func startWith(t *testing.T, name string, mcast int, tune func(*core.Options)) *instance {
+	t.Helper()
 	base := t.TempDir()
 	recv := filepath.Join(base, "Recebidos")
 	port := freePort(t)
@@ -65,8 +70,12 @@ func start(t *testing.T, name string, mcast int) *instance {
 	cfg.Network.MulticastPort = mcast
 	os.MkdirAll(filepath.Join(base, "cfg"), 0o700)
 	os.WriteFile(filepath.Join(base, "cfg", "tossbox.toml"), []byte(config.Format(cfg)), 0o600)
-	c, err := core.New(core.Options{ConfigDir: filepath.Join(base, "cfg"), DataDir: filepath.Join(base, "data"),
-		IncludeLoopback: true, NoScan: true, RequestTimeout: 20 * time.Second})
+	opts := core.Options{ConfigDir: filepath.Join(base, "cfg"), DataDir: filepath.Join(base, "data"),
+		IncludeLoopback: true, NoScan: true, RequestTimeout: 20 * time.Second}
+	if tune != nil {
+		tune(&opts)
+	}
+	c, err := core.New(opts)
 	if err != nil {
 		t.Fatal(err)
 	}

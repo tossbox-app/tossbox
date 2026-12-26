@@ -2,6 +2,14 @@
 
 # Mudanças
 
+## Em desenvolvimento
+
+- **Retomar arquivos pela metade** entre dois Tossbox: se a conexão cai, o envio continua de onde parou, na
+  mesma sessão ou num novo envio do mesmo arquivo, com conferência do SHA-256 no fim. Com o LocalSend tudo
+  segue como antes (extensão compatível, veja [PROTOCOLO-LOCALSEND.md](docs/PROTOCOLO-LOCALSEND.md)).
+- Os eventos de recebimento chegam sempre na ordem (antes, "concluído" podia passar na frente do último
+  arquivo).
+
 ## 0.1.0-alpha — 25 de dezembro de 2026
 
 Primeira versão: app para Linux que envia e recebe na rede local, compatível com o LocalSend.

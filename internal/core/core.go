@@ -26,6 +26,9 @@ type Options struct {
 	NoScan          bool
 	// RequestTimeout declines a request nobody answered (default 5 min).
 	RequestTimeout time.Duration
+	// RetryDelay and ResumeAttempts tune retries of dropped uploads (tests).
+	RetryDelay     time.Duration
+	ResumeAttempts int
 }
 
 // DefaultDataDir is $XDG_DATA_HOME/tossbox (or ~/.local/share/tossbox).

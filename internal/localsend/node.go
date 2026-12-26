@@ -19,6 +19,10 @@ type Options struct {
 	IncludeLoopback bool
 	// ScanPort is the port probed by the HTTP subnet scan (53317).
 	ScanPort int
+	// RetryDelay and ResumeAttempts tune retries of dropped uploads
+	// (see Client); zero means the defaults.
+	RetryDelay     time.Duration
+	ResumeAttempts int
 }
 
 // Node is one LocalSend participant: server, client and discovery.
@@ -63,14 +67,23 @@ func (n *Node) Self() DeviceInfo {
 		Port:        port,
 		Protocol:    proto,
 		Download:    false,
+		Tossbox:     SelfTossbox(),
 	}
+}
+
+// TossboxVersion is announced in the "tossbox" field.
+var TossboxVersion = "0.2"
+
+// SelfTossbox describes our Tossbox extensions.
+func SelfTossbox() *TossboxInfo {
+	return &TossboxInfo{Version: TossboxVersion, Features: []string{FeatureResume}}
 }
 
 // Start opens the server and multicast discovery and announces us.
 func (n *Node) Start() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	n.cancel = cancel
-	n.Client = &Client{ID: n.ID, Self: n.Self}
+	n.Client = &Client{ID: n.ID, Self: n.Self, RetryDelay: n.Opts.RetryDelay, ResumeAttempts: n.Opts.ResumeAttempts}
 	n.Server = &Server{Self: n.Self, Settings: n.Settings, Handler: n.Handler, ID: n.ID, HTTPS: n.Opts.HTTPS}
 	if err := n.Server.Listen(n.Opts.Port); err != nil {
 		cancel()

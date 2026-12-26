@@ -37,7 +37,8 @@ Tossbox implements the open, documented **LocalSend v2 protocol**:
   (`224.0.0.167`, port `53317`) and answers whoever looks for it. If multicast is blocked, an HTTP sweep of
   the subnet is the fallback.
 - **Transfer:** an HTTPS API on port `53317`. The sender asks to send (a file list), the receiver accepts or
-  declines, then the files follow; a file that fails can be sent again within the same session.
+  declines, then the files follow. Between two Tossbox devices, a file that stopped halfway continues where it
+  stopped (a compatible extension; with LocalSend it is sent again from the start).
 - **Security:** each device has its own certificate; the announced fingerprint is checked on connection.
 
 A summary of the protocol, pinned to the spec version we follow and with notes on what Tossbox does at each

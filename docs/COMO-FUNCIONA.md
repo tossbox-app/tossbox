@@ -37,7 +37,8 @@ O Tossbox implementa o **protocolo LocalSend v2**, aberto e documentado:
   multicast UDP (`224.0.0.167`, porta `53317`), e responde a quem o procura. Se o multicast estiver bloqueado,
   há uma varredura HTTP da sub-rede como reserva.
 - **Envio:** uma API HTTPS na porta `53317`. O remetente pede para enviar (lista de arquivos), o destinatário
-  aceita ou recusa, e os arquivos seguem em seguida; um arquivo que falhar pode ser reenviado na mesma sessão.
+  aceita ou recusa, e os arquivos seguem em seguida. Entre dois Tossbox, um arquivo que parou no meio continua
+  de onde parou (extensão compatível; com o LocalSend, ele é reenviado do começo).
 - **Segurança:** cada aparelho tem um certificado próprio; a impressão digital anunciada é conferida na conexão.
 
 O resumo do protocolo, fixado na versão da especificação que seguimos e com as notas do que o Tossbox faz em
