@@ -43,7 +43,7 @@ Sem conta, sem nuvem de terceiros, sem anúncios e sem rastreamento.
 ## Como funciona
 
 ```mermaid
-flowchart LR
+flowchart TB
     A["📤 Seu aparelho"] -->|"1. procura na rede local"| B{"Achou?"}
     B -->|sim| C["📥 Envio direto<br/>(protocolo LocalSend)"]
     B -->|não| D{"Servidor<br/>configurado?"}

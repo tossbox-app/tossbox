@@ -43,7 +43,7 @@ No account, no third-party cloud, no ads and no tracking.
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
     A["📤 Your device"] -->|"1. looks on the local network"| B{"Found?"}
     B -->|yes| C["📥 Direct transfer<br/>(LocalSend protocol)"]
     B -->|no| D{"Server<br/>configured?"}
