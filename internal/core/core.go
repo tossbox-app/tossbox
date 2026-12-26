@@ -830,7 +830,7 @@ func (c *Core) Send(fp string, paths []string, text *string, pin string) (string
 	var items []SendItem
 	var files []FileInfo
 	for _, p := range paths {
-		fi, err := os.Stat(p)
+		fi, err := localsend.StatFile(p)
 		if err != nil {
 			return "", fmt.Errorf("%s: %w", filepath.Base(p), err)
 		}

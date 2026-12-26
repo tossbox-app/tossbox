@@ -6,6 +6,9 @@ ENV := source scripts/env.sh &&
 VERSION := 0.3.0-alpha
 LDFLAGS := -s -w
 
+# App Android (alpha): versão própria, em android/app/build.gradle.kts.
+.PHONY: android android-core android-test
+
 .PHONY: all build build-server server-package package-arm64 release-assets build-arm64 test test-go test-race test-ui test-web interop run package deb clean
 
 all: build
@@ -58,6 +61,16 @@ release-assets: package package-arm64 server-package
 
 deb: build
 	bash scripts/package-deb.sh $(VERSION)
+
+# App Android: núcleo Go com gomobile (AAR) e APK em dist/tossbox-<versão>-android.apk.
+android:
+	bash scripts/android.sh
+
+android-core:
+	bash scripts/android.sh core
+
+android-test:
+	bash scripts/android.sh test
 
 clean:
 	rm -rf dist

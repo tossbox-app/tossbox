@@ -40,6 +40,14 @@ type outFile struct {
 	data []byte
 }
 
+// OpenFile and StatFile open and describe the files to send. A platform
+// can replace them to serve paths that are not plain files: the Android app
+// sends content:// URIs from descriptors the system hands it.
+var (
+	OpenFile = func(name string) (io.ReadSeekCloser, error) { return os.Open(name) }
+	StatFile = os.Stat
+)
+
 // BuildFiles expands items into the files to offer. Folders are walked and
 // sent as "folder/sub/file", as the official apps do.
 func BuildFiles(items []SendItem) ([]outFile, error) {
@@ -49,7 +57,7 @@ func BuildFiles(items []SendItem) ([]outFile, error) {
 			out = append(out, textFile(*it.Text))
 			continue
 		}
-		fi, err := os.Stat(it.Path)
+		fi, err := StatFile(it.Path)
 		if err != nil {
 			return nil, err
 		}
@@ -268,7 +276,7 @@ func (c *Client) uploadOne(ctx context.Context, p Peer, session, id, token strin
 		started(0)
 		return c.Upload(ctx, p, session, id, token, &countingReader{r: strings.NewReader(string(f.data)), fn: count}, f.dto.Size)
 	}
-	fh, err := os.Open(f.path)
+	fh, err := OpenFile(f.path)
 	if err != nil {
 		return err
 	}

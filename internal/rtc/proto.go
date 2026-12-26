@@ -23,7 +23,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"sort"
 	"strings"
 	"time"
@@ -145,7 +144,7 @@ func sendOne(ctx context.Context, c *Conn, f localsend.OutFile, count func(int64
 	if f.Path == "" {
 		r = strings.NewReader(string(f.Data))
 	} else {
-		fh, err := os.Open(f.Path)
+		fh, err := localsend.OpenFile(f.Path)
 		if err != nil {
 			return 0, err
 		}

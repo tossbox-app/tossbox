@@ -1,0 +1,18 @@
+O Tossbox envia arquivos, fotos, textos e links entre os seus aparelhos: celular, computador e tablet.
+
+<b>Na mesma rede (Wi-Fi):</b> envia direto, de aparelho para aparelho, sem internet e sem servidor. Usa o protocolo aberto do LocalSend, então também conversa com os apps do LocalSend.
+
+<b>Longe de casa:</b> se você tiver um servidor Tossbox próprio (auto-hospedado), os aparelhos pareados se encontram por ele e a transferência segue direta e criptografada (WebRTC), ou retransmitida pelo seu servidor quando as redes bloqueiam.
+
+<ul>
+<li>Compartilhar ▸ Tossbox a partir de qualquer app</li>
+<li>Pedido de confirmação antes de receber, PIN opcional e aparelhos favoritos</li>
+<li>Arquivos recebidos em Download/Tossbox</li>
+<li>Transferências interrompidas continuam de onde pararam (entre aparelhos Tossbox)</li>
+<li>Pareamento pelo QR do app de computador ou por código de 6 dígitos</li>
+<li>Português e inglês, tema claro e escuro</li>
+</ul>
+
+Sem conta, sem nuvem de terceiros, sem anúncios e sem rastreamento. Software livre (Apache 2.0).
+
+Versão de testes (alpha).

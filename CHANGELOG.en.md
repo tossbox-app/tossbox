@@ -4,8 +4,25 @@
 
 ## In development
 
-Nothing yet. Next steps: more real-world testing of the server, a native Android app (Google Play and
-alternative stores such as F-Droid; on iPhone, the web app) and only then 1.0 stable.
+Next steps: more real-world testing of the server, the native Android app (Google Play and alternative
+stores such as F-Droid; on iPhone, the web app) and only then 1.0 stable.
+
+### Android app 0.4.0-alpha (in development, no published package)
+- **Native app for Android 8 or newer**, in `android/`: the Linux app's Go core compiled with `gomobile` (one
+  protocol implementation) and a Kotlin interface with Jetpack Compose and Material 3, in Portuguese and
+  English, light and dark, with the brand's adaptive icon.
+- Sends and receives on the local network with Tossbox and the LocalSend apps (multicast with a
+  `MulticastLock`), adds devices by address, and uses the Tossbox server for paired devices (the desktop app's
+  QR code or a 6-digit code; the key in the QR is checked).
+- **Share ▸ Tossbox** from any app (files, photos, texts and links), file and photo pickers, sending text.
+  Picked files reach the core as file descriptors, without a copy.
+- Receiving in a foreground service with a persistent notification (and a button to stop), confirmation
+  prompt (on screen or in the notification), PIN and favourites as on the desktop, files saved to
+  **Download/Tossbox**, and resume of interrupted transfers.
+- No Google Play Services, no trackers and only free dependencies; store texts in
+  `fastlane/metadata/android`. `make android` and `make android-test`.
+- Core: network interfaces are read in a way that works on Android 11+, and files to send can come from a
+  source other than a path (used by the Android app). Nothing changes in the Linux app.
 
 ## 0.3.0-alpha — December 26, 2026
 

@@ -124,8 +124,16 @@ help a lot.
 
 1. **More real-world testing of the server:** mobile networks, carrier-grade NAT, TURN relaying, different
    devices
-2. **Native Android app**, on Google Play and on the best-known alternative stores (F-Droid and others)
+2. **Native Android app**, on Google Play and on the best-known alternative stores (F-Droid and others):
+   **in development, alpha** (see below)
 3. **1.0 stable**, only after the two steps above
+
+**Android (in development, alpha):** the native app lives in [android/](android/README.md). It uses the same Go
+core as the Linux app (compiled with `gomobile`) and its own Kotlin interface with Material 3: it sends to and
+receives from Tossbox and the LocalSend apps on the same Wi-Fi, and from devices paired through your server,
+shows up in the **Share** menu, asks before receiving, saves to **Download/Tossbox** and resumes interrupted
+transfers. No Google Play Services and no trackers. There is no published package yet; to try it, build it
+with `make android`.
 
 **iPhone and iPad:** use your server's **web app**, the recommended way: open it in Safari, tap Share ▸ Add
 to Home Screen, and it works like an app. There will be no App Store app. As an advanced option, later on, we
@@ -166,6 +174,9 @@ make deb          # optional: builds a .deb (needs dpkg-deb)
 
 Other targets: `make test-race` (race detector, needs gcc), `make build-arm64` and `make interop` (downloads
 the official LocalSend CLI, checks its SHA-256 and tests the two talking to each other).
+
+Android app (alpha): `make android` builds `dist/tossbox-0.4.0-alpha-android.apk` and `make android-test` runs
+its tests. It needs a JDK, the Android SDK, the NDK and `gomobile`; see [android/README.md](android/README.md).
 
 ## Installing
 

@@ -12,3 +12,14 @@ __pycache__/
 *.local.toml
 .env
 .ferramentas/
+# app Android (gerados na compilação; chaves de assinatura nunca vão para o Git)
+android/.gradle/
+android/build/
+android/app/build/
+android/app/libs/
+android/local.properties
+android/.kotlin/
+*.jks
+*.keystore
+*.p12
+keystore.properties

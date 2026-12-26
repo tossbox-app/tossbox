@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/wlynxg/anet"
 )
 
 // Discovery handles UDP multicast announcements (protocol section 3.1).
@@ -24,10 +26,12 @@ type Discovery struct {
 	joined map[string]bool
 }
 
-// localIPv4 lists usable interface addresses for multicast.
+// localIPv4 lists usable interface addresses for multicast. anet is the
+// standard library elsewhere; on Android 11+ it avoids the netlink calls
+// apps are no longer allowed to make (net.Interfaces fails there).
 func localIPv4(includeLoopback bool) []net.IP {
 	var out []net.IP
-	ifs, err := net.Interfaces()
+	ifs, err := anet.Interfaces()
 	if err != nil {
 		return nil
 	}
@@ -42,7 +46,7 @@ func localIPv4(includeLoopback bool) []net.IP {
 		if !loop && ifi.Flags&net.FlagMulticast == 0 {
 			continue
 		}
-		addrs, _ := ifi.Addrs()
+		addrs, _ := anet.InterfaceAddrsByInterface(&ifi)
 		for _, a := range addrs {
 			if ipn, ok := a.(*net.IPNet); ok && ipn.IP.To4() != nil {
 				out = append(out, ipn.IP.To4())

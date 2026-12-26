@@ -1,0 +1,1 @@
+First test (alpha) version of the Android app: sending and receiving on the local network (LocalSend compatible) and through your own Tossbox server, Share menu, resume of transfers.

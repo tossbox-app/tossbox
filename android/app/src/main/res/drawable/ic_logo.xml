@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gerado por android/tools/gerar-icones-android.py; não edite à mão. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp"
+    android:viewportWidth="1024" android:viewportHeight="1024">
+    <group android:scaleX="1.25" android:scaleY="1.25" android:pivotX="512" android:pivotY="512" android:translateY="17">
+    <path android:fillColor="#7FB2FF" android:pathData="M300 590 L214 494 H438 L506 590 Z"/>
+    <path android:fillColor="#7FB2FF" android:pathData="M724 590 L810 494 H586 L518 590 Z"/>
+    <path android:fillColor="#1A5BE8" android:pathData="M296 590 H728 V792 A48 48 0 0 1 680 840 H344 A48 48 0 0 1 296 792 Z"/>
+    <path android:fillColor="#7FB2FF" android:fillAlpha="0.55" android:pathData="M296 590 H728 V630 H296 Z"/>
+    <path android:fillColor="#1A5BE8" android:fillAlpha="0.9" android:pathData="M421.0,548.0 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z M420.3,499.9 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z M426.7,452.4 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z M440.9,406.6 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z M463.2,364.2 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z M493.3,326.9 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z M530.2,296.3 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z M572.5,274.0 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0 Z"/>
+    <group android:rotation="16" android:pivotX="690" android:pivotY="250"><path android:fillColor="#1A5BE8" android:pathData="M610 150 H730 L790 210 V340 A26 26 0 0 1 764 366 H636 A26 26 0 0 1 610 340 V176 A26 26 0 0 1 636 150 Z"/><path android:fillColor="#FFFFFF" android:fillAlpha="0.35" android:pathData="M730 150 V190 A20 20 0 0 0 750 210 H790 Z"/><path android:fillColor="#FFFFFF" android:fillAlpha="0.75" android:pathData="M652 250 H748 A8 8 0 0 1 748 266 H652 A8 8 0 0 1 652 250 Z"/><path android:fillColor="#FFFFFF" android:fillAlpha="0.45" android:pathData="M652 288 H716 A8 8 0 0 1 716 304 H652 A8 8 0 0 1 652 288 Z"/></group>
+    </group>
+</vector>

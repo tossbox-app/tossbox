@@ -1,0 +1,18 @@
+Tossbox sends files, photos, texts and links between your devices: phone, computer and tablet.
+
+<b>On the same network (Wi-Fi):</b> it sends directly, device to device, with no internet and no server. It speaks the open LocalSend protocol, so it also works with the LocalSend apps.
+
+<b>Away from home:</b> if you run your own Tossbox server (self-hosted), paired devices find each other through it and the transfer goes directly and encrypted (WebRTC), or relayed by your server when the networks block it.
+
+<ul>
+<li>Share ▸ Tossbox from any app</li>
+<li>Confirmation before receiving, optional PIN and favourite devices</li>
+<li>Received files go to Download/Tossbox</li>
+<li>Interrupted transfers continue where they stopped (between Tossbox devices)</li>
+<li>Pairing with the desktop app's QR code or a 6-digit code</li>
+<li>Portuguese and English, light and dark themes</li>
+</ul>
+
+No account, no third-party cloud, no ads and no tracking. Free software (Apache 2.0).
+
+Test version (alpha).

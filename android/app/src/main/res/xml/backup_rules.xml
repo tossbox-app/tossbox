@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A identidade do aparelho (chaves) não vai para o backup: cada aparelho tem a sua. -->
+<full-backup-content>
+    <exclude domain="file" path="."/>
+    <exclude domain="sharedpref" path="."/>
+</full-backup-content>
